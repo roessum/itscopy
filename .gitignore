@@ -1,0 +1,15 @@
+# Hentet indhold fra itslearning (personligt og ophavsretligt beskyttet)
+itslearning-backup/
+*.itscopy.part
+
+# Byggefiler
+app/bin/
+app/obj/
+app/publish/
+*.exe
+
+# Editor/OS
+.vs/
+.vscode/
+*.user
+Thumbs.db

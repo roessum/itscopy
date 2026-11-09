@@ -1,0 +1,166 @@
+<Window x:Class="ItsCopy.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        xmlns:local="clr-namespace:ItsCopy"
+        Title="itscopy" Width="1360" Height="860" MinWidth="900" MinHeight="500"
+        WindowStartupLocation="CenterScreen">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Værktøjslinje -->
+        <DockPanel Grid.Row="0" Margin="16,12,16,8" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="&#xE7BE;" FontFamily="{StaticResource IconFont}" FontSize="22" VerticalAlignment="Center"
+                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,10,0"/>
+                <TextBlock Text="itscopy" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,24,0"/>
+
+                <Button x:Name="DownloadButton" Click="DownloadChecked_Click" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" MinWidth="150">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="DownloadIcon" Text="&#xE896;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="DownloadText" Text="Hent valgte" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Click="SelectNew_Click" Margin="0,0,8,0" ToolTip="Afkryds alt der ikke er hentet endnu">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE73A;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Vælg alt nyt" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Click="SelectNone_Click" Margin="0,0,8,0" ToolTip="Fjern alle afkrydsninger">
+                    <TextBlock Text="Fravælg alt" VerticalAlignment="Center"/>
+                </Button>
+                <Button Click="Refresh_Click" Margin="0,0,8,0" ToolTip="Hent listen fra itslearning igen">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Opdater" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Click="OpenOutput_Click" Margin="0,0,8,0" ToolTip="Åbn backup-mappen i Stifinder">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xED25;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="OutputText" VerticalAlignment="Center" MaxWidth="280" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Button>
+                <Button Content="Skift mappe…" Click="ChangeOutput_Click"/>
+            </StackPanel>
+        </DockPanel>
+
+        <Grid Grid.Row="1" Margin="16,0,16,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="440" MinWidth="260"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="*" MinWidth="300"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Venstre: søg + træ -->
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid Margin="0,0,0,8">
+                    <TextBox x:Name="SearchBox" TextChanged="Search_TextChanged" Padding="30,6,8,6"/>
+                    <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" Opacity="0.6" IsHitTestVisible="False"
+                               VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    <TextBlock x:Name="SearchHint" Text="Søg i filer og mapper" Opacity="0.5" IsHitTestVisible="False"
+                               VerticalAlignment="Center" Margin="32,0,0,0"/>
+                </Grid>
+                <Border Grid.Row="1" CornerRadius="8" BorderThickness="1"
+                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                    <TreeView x:Name="Tree" ItemsSource="{Binding Roots}" SelectedItemChanged="Tree_SelectedItemChanged"
+                              BorderThickness="0" Background="Transparent" Padding="4"
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                                <Setter Property="Visibility" Value="{Binding Visibility}"/>
+                                <Setter Property="ToolTip" Value="{Binding ToolTip}"/>
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                        <TreeView.ItemTemplate>
+                            <HierarchicalDataTemplate DataType="{x:Type local:Node}" ItemsSource="{Binding Children}">
+                                <DockPanel LastChildFill="True">
+                                    <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsChecked, Mode=TwoWay}" IsThreeState="False"
+                                              VerticalAlignment="Center" MinWidth="0" Margin="0,0,4,0" Padding="0"/>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}"
+                                               VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.85"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" VerticalAlignment="Center" Margin="12,0,4,0"
+                                               Opacity="0.6" FontSize="12"/>
+                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                </Border>
+            </Grid>
+
+            <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent"/>
+
+            <!-- Højre: forhåndsvisning -->
+            <Border Grid.Column="2" CornerRadius="8" BorderThickness="1"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="16,12,12,12" LastChildFill="True">
+                        <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                            <Button x:Name="ItemDownloadButton" Click="ItemDownload_Click" Margin="8,0,0,0" ToolTip="Gem i backup-mappen">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Hent" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="OpenButton" Click="Open_Click" Margin="8,0,0,0" ToolTip="Åbn i standardprogram">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8A7;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Åbn" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ShowInFolderButton" Click="ShowInFolder_Click" Margin="8,0,0,0" ToolTip="Vis i Stifinder">
+                                <TextBlock Text="&#xED25;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
+                            </Button>
+                            <Button x:Name="BrowserButton" Click="OpenInBrowser_Click" Margin="8,0,0,0" ToolTip="Åbn i itslearning (browser)">
+                                <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="PreviewTitle" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Vælg en fil til venstre"/>
+                            <TextBlock x:Name="PreviewSub" Opacity="0.65" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Grid Grid.Row="1" Margin="1,0,1,1">
+                        <wv2:WebView2 x:Name="Web" Visibility="Collapsed"/>
+                        <StackPanel x:Name="InfoPanel" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
+                            <TextBlock x:Name="InfoGlyph" Text="&#xE8B7;" FontFamily="{StaticResource IconFont}" FontSize="56"
+                                       HorizontalAlignment="Center" Opacity="0.5" Margin="0,0,0,16"/>
+                            <TextBlock x:Name="InfoText" TextAlignment="Center" TextWrapping="Wrap" Opacity="0.8" FontSize="15"
+                                       Text="Klik på en fil for at se den. Sæt flueben for at vælge hvad der skal hentes."/>
+                            <ProgressBar x:Name="InfoProgress" Height="4" Margin="0,16,0,0" Width="240" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Statuslinje -->
+        <DockPanel Grid.Row="2" Margin="16,8,16,10">
+            <ProgressBar x:Name="StatusProgress" DockPanel.Dock="Right" Width="220" Height="4" VerticalAlignment="Center" Visibility="Collapsed"/>
+            <TextBlock x:Name="StatusText" Opacity="0.75" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+    </Grid>
+</Window>

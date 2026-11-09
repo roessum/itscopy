@@ -1,0 +1,33 @@
+<Window x:Class="ItsCopy.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="itscopy - log ind" Width="420" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize">
+    <StackPanel Margin="28,24,28,24">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+            <TextBlock Text="&#xE7BE;" FontFamily="{StaticResource IconFont}" FontSize="26" VerticalAlignment="Center" Margin="0,0,12,0"
+                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+            <TextBlock Text="itscopy" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock Text="Se og hent dine filer fra itslearning" Opacity="0.7" Margin="0,0,0,20"/>
+
+        <TextBlock Text="Skole (fx dinskole eller https://dinskole.itslearning.com)" Margin="0,0,0,4"/>
+        <TextBox x:Name="SiteBox" Margin="0,0,0,12"/>
+
+        <TextBlock Text="Brugernavn" Margin="0,0,0,4"/>
+        <TextBox x:Name="UserBox" Margin="0,0,0,12"/>
+
+        <TextBlock Text="Kodeord" Margin="0,0,0,4"/>
+        <PasswordBox x:Name="PasswordBox" Margin="0,0,0,12"/>
+
+        <CheckBox x:Name="RememberBox" Content="Husk login på denne computer (krypteret til din Windows-bruger)" IsChecked="True" Margin="0,0,0,16"/>
+
+        <TextBlock x:Name="ErrorText" Foreground="#D13438" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed"/>
+
+        <Grid>
+            <ProgressBar x:Name="Busy" IsIndeterminate="True" Height="4" VerticalAlignment="Center" Margin="0,0,140,0" Visibility="Collapsed"/>
+            <Button x:Name="LoginButton" Content="Log ind" HorizontalAlignment="Right" MinWidth="120" IsDefault="True"
+                    Style="{DynamicResource AccentButtonStyle}" Click="Login_Click"/>
+        </Grid>
+    </StackPanel>
+</Window>
