@@ -43,6 +43,9 @@ class Settings
     public string Site { get; set; } = "";
     public string? OutputDir { get; set; }
 
+    /// <summary>null = ikke spurgt endnu (spørges ved første start).</summary>
+    public bool? AutoUpdate { get; set; }
+
     public string EffectiveOutputDir =>
         OutputDir ?? Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? ".", "itslearning-backup");
 

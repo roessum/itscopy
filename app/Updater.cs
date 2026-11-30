@@ -24,7 +24,8 @@ static class Updater
         return http;
     }
 
-    public static async Task<UpdateInfo?> CheckAsync()
+    /// <summary>Nyere release, eller null hvis man har den nyeste. Kaster ved netværksfejl når <paramref name="throwOnError"/>.</summary>
+    public static async Task<UpdateInfo?> CheckAsync(bool throwOnError = false)
     {
         try
         {
@@ -42,7 +43,11 @@ static class Updater
             if (asset.Url == "") return null;
             return new UpdateInfo(latest, tag, asset.Url, asset.Name, rel?["html_url"]?.GetValue<string>() ?? $"https://github.com/{Repo}/releases");
         }
-        catch { return null; }
+        catch (Exception ex) when (!throwOnError)
+        {
+            _ = ex;
+            return null;
+        }
     }
 
     /// <summary>Henter den nye exe, bytter den ud med den kørende og starter den nye.</summary>
@@ -50,6 +55,11 @@ static class Updater
     {
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Kan ikke finde programfilen.");
         var tmp = exe + ".new";
+        try { File.WriteAllBytes(tmp, []); }
+        catch (UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException($"Har ikke lov til at skrive i {Path.GetDirectoryName(exe)}. Flyt itscopy til fx Skrivebord eller Dokumenter.");
+        }
         using (var http = NewHttp())
         using (var resp = await http.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead))
         {
@@ -68,11 +78,19 @@ static class Updater
             }
         }
 
-        // En kørende exe kan ikke overskrives, men godt omdøbes
+        // En kørende exe kan ikke overskrives, men godt omdøbes. Den nye lægges samme sted som den gamle.
         var old = exe + ".old";
-        if (File.Exists(old)) File.Delete(old);
-        File.Move(exe, old);
-        File.Move(tmp, exe);
+        try
+        {
+            if (File.Exists(old)) File.Delete(old);
+            File.Move(exe, old);
+            File.Move(tmp, exe);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            if (File.Exists(tmp)) File.Delete(tmp);
+            throw new InvalidOperationException($"Har ikke lov til at skrive i {Path.GetDirectoryName(exe)}. Flyt itscopy til fx Skrivebord eller Dokumenter.");
+        }
         Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
     }
 

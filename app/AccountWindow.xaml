@@ -42,6 +42,23 @@
                 </StackPanel>
             </Border>
 
+            <!-- Opdateringer -->
+            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <StackPanel>
+                    <TextBlock Text="Opdateringer" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="VersionText" Opacity="0.75" Margin="0,0,0,10"/>
+                    <CheckBox x:Name="AutoUpdateBox" Content="Kig automatisk efter nye versioner (ved start og hver 6. time)"
+                              Checked="AutoUpdate_Changed" Unchecked="AutoUpdate_Changed" Margin="0,0,0,12"/>
+                    <WrapPanel>
+                        <Button x:Name="CheckNowButton" Content="Tjek for opdatering nu" Click="CheckNow_Click" Margin="0,0,8,0"/>
+                        <Button x:Name="InstallButton" Content="Opdater nu" Click="Install_Click" Visibility="Collapsed"
+                                Style="{DynamicResource AccentButtonStyle}"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+            </Border>
+
             <!-- Hvor ligger det -->
             <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">

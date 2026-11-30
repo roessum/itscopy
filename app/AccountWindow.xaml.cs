@@ -14,13 +14,18 @@ public partial class AccountWindow : Window
 {
     readonly ItslClient _client;
     readonly Settings _settings;
+    readonly MainWindow _main;
     readonly List<InfoRow> _rows = [];
 
-    internal AccountWindow(ItslClient client, Settings settings)
+    internal AccountWindow(ItslClient client, Settings settings, MainWindow main)
     {
         InitializeComponent();
         _client = client;
         _settings = settings;
+        _main = main;
+        VersionText.Text = $"Du har version {Updater.Current}. Nye versioner hentes fra GitHub og lægges samme sted som programmet: {Environment.ProcessPath}";
+        AutoUpdateBox.IsChecked = main.AutoUpdate;
+        if (main.FoundUpdate is { } found) ShowFound(found);
         UserText.Text = $"{client.User} · {client.BaseUrl}";
         Locations.ItemsSource = new[]
         {
@@ -131,6 +136,55 @@ var firstLast = $"{first} {last}".Trim();
         PasswordStatus.Text = text;
         PasswordStatus.Foreground = error ? new SolidColorBrush(Color.FromRgb(0xD1, 0x34, 0x38)) : (Brush)FindResource("TextFillColorSecondaryBrush");
         PasswordStatus.Visibility = Visibility.Visible;
+    }
+
+    void AutoUpdate_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;   // første afkrydsning sættes fra indstillingerne
+        _main.SetAutoUpdate(AutoUpdateBox.IsChecked == true);
+    }
+
+    async void CheckNow_Click(object sender, RoutedEventArgs e)
+    {
+        CheckNowButton.IsEnabled = false;
+        ShowUpdateStatus("Kigger på GitHub…", false);
+        try
+        {
+            if (await _main.CheckForUpdateAsync(manual: true) is { } found) ShowFound(found);
+            else
+            {
+                InstallButton.Visibility = Visibility.Collapsed;
+                ShowUpdateStatus($"Du har den nyeste version ({Updater.Current}).", false);
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowUpdateStatus("Kunne ikke kigge efter opdateringer: " + ex.Message, true);
+        }
+        finally
+        {
+            CheckNowButton.IsEnabled = true;
+        }
+    }
+
+    void ShowFound(UpdateInfo found)
+    {
+        InstallButton.Content = $"Opdater til {found.Version}";
+        InstallButton.Visibility = Visibility.Visible;
+        ShowUpdateStatus($"Version {found.Version} er klar på GitHub (du har {Updater.Current}).", false);
+    }
+
+    async void Install_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
+        await _main.InstallUpdateAsync();
+    }
+
+    void ShowUpdateStatus(string text, bool error)
+    {
+        UpdateStatus.Text = text;
+        UpdateStatus.Foreground = error ? new SolidColorBrush(Color.FromRgb(0xD1, 0x34, 0x38)) : (Brush)FindResource("TextFillColorSecondaryBrush");
+        UpdateStatus.Visibility = Visibility.Visible;
     }
 
     void OpenItsl_Click(object sender, RoutedEventArgs e) =>

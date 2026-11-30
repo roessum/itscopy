@@ -47,7 +47,8 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             Updater.Cleanup();
-            _ = CheckForUpdateAsync();
+            AskAboutAutoUpdate();
+            ApplyAutoUpdate();
             await InitWebAsync();
             await LoadAllAsync();
         };
@@ -55,29 +56,76 @@ public partial class MainWindow : Window
 
     #region Opdatering og konto
 
+    static readonly TimeSpan UpdateInterval = TimeSpan.FromHours(6);
+    readonly System.Windows.Threading.DispatcherTimer _updateTimer = new() { Interval = UpdateInterval };
     UpdateInfo? _update;
 
-    async Task CheckForUpdateAsync()
+    internal UpdateInfo? FoundUpdate => _update;
+    internal bool AutoUpdate => _settings.AutoUpdate == true;
+
+    // Spørges kun første gang; svaret kan ændres under Konto
+    void AskAboutAutoUpdate()
     {
-        _update = await Updater.CheckAsync();
-        if (_update is null) return;
-        UpdateText.Text = $"Opdatering fundet: version {_update.Version} (du har {Updater.Current}). Opdater nu?";
-        UpdateBar.Visibility = Visibility.Visible;
+        if (_settings.AutoUpdate is not null) return;
+        var answer = MessageBox.Show(this,
+            "Skal itscopy selv kigge efter nye versioner på GitHub?\n\n" +
+            "Ja: den kigger når programmet starter og hver 6. time, og spørger før den opdaterer.\n" +
+            "Nej: du kan selv tjekke under Konto → Opdateringer.\n\n" +
+            "Du kan altid ændre det under Konto.",
+            "Opdateringer", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        _settings.AutoUpdate = answer == MessageBoxResult.Yes;
+        _settings.Save();
     }
 
-    async void UpdateNow_Click(object sender, RoutedEventArgs e)
+    internal void SetAutoUpdate(bool on)
     {
-        if (_update is null) return;
+        _settings.AutoUpdate = on;
+        _settings.Save();
+        ApplyAutoUpdate();
+    }
+
+    void ApplyAutoUpdate()
+    {
+        _updateTimer.Tick -= UpdateTimer_Tick;
+        _updateTimer.Stop();
+        if (!AutoUpdate) return;
+        _updateTimer.Tick += UpdateTimer_Tick;
+        _updateTimer.Start();
+        _ = CheckForUpdateAsync(false);
+    }
+
+    async void UpdateTimer_Tick(object? sender, EventArgs e) => await CheckForUpdateAsync(false);
+
+    /// <summary>Kigger efter en nyere release og viser bjælken hvis der er en. Ved manuelt tjek vises fejl.</summary>
+    internal async Task<UpdateInfo?> CheckForUpdateAsync(bool manual)
+    {
+        _update = await Updater.CheckAsync(throwOnError: manual);
+        if (_update is not null)
+        {
+            UpdateText.Text = $"Opdatering fundet: version {_update.Version} (du har {Updater.Current}). Opdater nu?";
+            UpdateNowButton.IsEnabled = true;
+            UpdateBar.Visibility = Visibility.Visible;
+        }
+        return _update;
+    }
+
+    async void UpdateNow_Click(object sender, RoutedEventArgs e) => await InstallUpdateAsync();
+
+    /// <summary>Henter den nye exe til samme placering som den der kører, og genstarter.</summary>
+    internal async Task InstallUpdateAsync()
+    {
+        if (_update is not { } update) return;
         if (_downloadCts is not null)
         {
-            SetStatus("Vent til hentningen er færdig, eller tryk Stop, før du opdaterer.");
+            MessageBox.Show(this, "Vent til hentningen er færdig, eller tryk Stop, før du opdaterer.", "Opdatering");
             return;
         }
+        UpdateBar.Visibility = Visibility.Visible;
         UpdateNowButton.IsEnabled = false;
         try
         {
-            var progress = new Progress<double>(p => UpdateText.Text = $"Henter version {_update.Version}… {p:0}%");
-            await Updater.ApplyAsync(_update, progress);
+            var progress = new Progress<double>(p => UpdateText.Text = $"Henter version {update.Version}… {p:0}%");
+            await Updater.ApplyAsync(update, progress);
             Application.Current.Shutdown();
         }
         catch (Exception ex)
@@ -94,7 +142,7 @@ public partial class MainWindow : Window
 
     void UpdateLater_Click(object sender, RoutedEventArgs e) => UpdateBar.Visibility = Visibility.Collapsed;
 
-    void Account_Click(object sender, RoutedEventArgs e) => new AccountWindow(_client, _settings) { Owner = this }.ShowDialog();
+    void Account_Click(object sender, RoutedEventArgs e) => new AccountWindow(_client, _settings, this) { Owner = this }.ShowDialog();
 
     #endregion
 
