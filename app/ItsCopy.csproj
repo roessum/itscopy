@@ -9,7 +9,7 @@
     <AssemblyName>itscopy</AssemblyName>
     <RootNamespace>ItsCopy</RootNamespace>
     <!-- Sammenlignes med GitHub-release-tagget (fx v1.2.0) af opdateringstjekket. Hæv den ved hver release. -->
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
     <!-- WPF0001: Fluent-temaet (ThemeMode) er markeret som eksperimentelt i .NET 9 -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

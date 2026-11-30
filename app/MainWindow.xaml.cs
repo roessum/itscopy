@@ -118,6 +118,11 @@ public partial class MainWindow : Window
     // Spørges kun første gang; svaret huskes og kan ændres under Konto
     void AskAboutShortcut()
     {
+        // Findes genvejen, opdateres den, så den har logoet og peger på den exe der kører nu
+        if (_settings.DesktopShortcut == true && Shortcut.Exists)
+        {
+            try { Shortcut.Create(); } catch { }
+        }
         if (_settings.DesktopShortcut is not null) return;
         if (Shortcut.Exists)
         {

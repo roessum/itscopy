@@ -30,6 +30,15 @@ class Unicorn : Canvas
 
     readonly List<Treat> _treats = [];
     bool _seekMoving;
+    Treat? _target;           // den godbid den er på vej hen til (låst, så den ikke vrikker frem og tilbage)
+
+    // Hvor tyk den er: 0 = helt spinkel, 1 = rund. Mad gør den tykkere, at gå gør den tyndere.
+    double _fat, _shownFat;
+    readonly ScaleTransform _belly = new(1, 1, 46, 38);
+    readonly TranslateTransform[] _legPos = new TranslateTransform[4];
+    static readonly double[] LegX = [26, 34, 56, 63];
+    const double FatPerTreat = 0.09;
+    double Slow => 1 - 0.35 * _shownFat;   // tykke enhjørninger går lidt langsommere
 
     const double W = 92, H = 72;   // enhjørningens egen størrelse
 
@@ -124,12 +133,13 @@ class Unicorn : Canvas
         for (var i = 0; i < 4; i++)
         {
             _legs[i] = new RotateTransform(0, 4, 0);
-            legT[i] = new TransformGroup { Children = { _legs[i], new TranslateTransform(legX[i], 46) } };
+            _legPos[i] = new TranslateTransform(legX[i], 46);
+            legT[i] = new TransformGroup { Children = { _legs[i], _legPos[i] } };
         }
 
         Part(legShape, far, legT[1]);
         Part(legShape, far, legT[3]);
-        Part("M 22,36 C 20,26 30,22 42,23 L 58,24 C 66,25 72,31 71,39 C 70,48 63,53 54,53 L 34,53 C 25,53 21,46 22,36 Z", belly);
+        Part("M 22,36 C 20,26 30,22 42,23 L 58,24 C 66,25 72,31 71,39 C 70,48 63,53 54,53 L 34,53 C 25,53 21,46 22,36 Z", belly, _belly);
         Part("M 56,30 C 57,20 62,12 69,8 L 79,14 C 74,20 71,30 70,40 Z", white);
         Part("M 66,7 C 70,1 79,0 84,5 C 88,9 90,14 88,18 C 86,21 81,21 76,19 C 71,17 66,15 65,11 Z", white);
         Part("M 69,6 L 69,-3 L 75,4 Z", white);
@@ -201,7 +211,7 @@ class Unicorn : Canvas
             Mood.Sit => 4 + _rnd.NextDouble() * 5,
             _ => 8 + _rnd.NextDouble() * 10,
         };
-        if (_mood == Mood.Jump) { _jumpV = 190; Burst("✦", 4); }
+        if (_mood == Mood.Jump) { _jumpV = 190 * (1 - 0.4 * _shownFat); Burst("✦", 4); }
         if (_mood is Mood.Walk or Mood.Gallop && _rnd.NextDouble() < 0.3) _dir = -_dir;
     }
 
@@ -218,7 +228,15 @@ class Unicorn : Canvas
         else if (_mood == Mood.Chomp) { if (_left <= 0) { if (_treats.Count > 0) _mood = Mood.Seek; else Celebrate(); } }
         else if (_left <= 0 && _jumpY == 0) NewMood();
 
-        var speed = _mood switch { Mood.Walk => 38, Mood.Gallop => 95, Mood.Jump => 55, _ => 0 };
+        var speed = _mood switch { Mood.Walk => 38, Mood.Gallop => 95, Mood.Jump => 55, _ => 0 } * Slow;
+
+        // Motion forbrænder: går den uden at få mad, bliver den langsomt tyndere igen (galop forbrænder mest)
+        var burn = _mood switch { Mood.Gallop => 0.035, Mood.Walk or Mood.Jump => 0.016, Mood.Seek when _seekMoving => 0.008, _ => 0 };
+        _fat = Math.Max(0, _fat - burn * dt);
+        _shownFat += (_fat - _shownFat) * Math.Min(1, dt * 3);   // vokser/skrumper blødt
+        _belly.ScaleX = 0.8 + 0.5 * _shownFat;
+        _belly.ScaleY = 0.74 + 0.6 * _shownFat;
+        for (var i = 0; i < 4; i++) _legPos[i].X = 46 + (LegX[i] + 4 - 46) * _belly.ScaleX - 4;   // benene sidder under maven
         _x += speed * _dir * dt;
         if (_x < 8) { _x = 8; _dir = 1; }
         if (_x > max) { _x = max; _dir = -1; }
@@ -324,7 +342,8 @@ class Unicorn : Canvas
     void Feed()
     {
         Float("♥", B(0xFF, 0x6F, 0xAE), 14);
-        if (_treats.Count > 8 || ActualWidth < W * 2) return;
+        // Ny mad først når den gamle er spist
+        if (_treats.Count > 0 || ActualWidth < W * 2) return;
         var n = _rnd.Next(4, 8);
         for (var i = 0; i < n; i++)
         {
@@ -361,28 +380,37 @@ class Unicorn : Canvas
         _seekMoving = false;
         if (landed.Count == 0) return;   // venter på at de lander
 
-        // Gå hen så munden er lige over den nærmeste godbid
-        var center = _x + W / 2;
-        var target = landed.OrderBy(t => Math.Abs(t.X - center)).First();
-        double Desired(double d) => d > 0 ? target.X - 86 : target.X - 6;
-        var dir = target.X >= center ? 1.0 : -1.0;
-        if (Desired(dir) < 8 || Desired(dir) > max) dir = -dir;
-        _dir = dir;
-        var dx = Math.Clamp(Desired(dir), 8, max) - _x;
+        // Vælg én godbid og hold fast i den (og i retningen), indtil den er spist
+        if (_target is null || !_treats.Contains(_target))
+        {
+            var center = _x + W / 2;
+            _target = landed.OrderBy(t => Math.Abs(t.X - center)).First();
+            var dir = _target.X >= center ? 1.0 : -1.0;
+            if (MouthX(_target, dir) < 8 || MouthX(_target, dir) > max) dir = -dir;
+            _dir = dir;
+        }
+
+        // Gå hen så munden er lige over godbidden
+        var dx = Math.Clamp(MouthX(_target, _dir), 8, max) - _x;
         if (Math.Abs(dx) < 3)
         {
-            Eat(target);
+            Eat(_target);
+            _target = null;
             _mood = Mood.Chomp;
             _left = 0.7;
             return;
         }
-        _x += Math.Sign(dx) * Math.Min(Math.Abs(dx), 90 * dt);
+        _x += Math.Sign(dx) * Math.Min(Math.Abs(dx), 90 * Slow * dt);
         _seekMoving = true;
     }
+
+    // Hvor enhjørningen skal stå, for at munden er over godbidden
+    static double MouthX(Treat t, double dir) => dir > 0 ? t.X - 86 : t.X - 6;
 
     void Eat(Treat t)
     {
         _treats.Remove(t);
+        _fat = Math.Min(1, _fat + FatPerTreat);
         var dur = TimeSpan.FromSeconds(0.35);
         var shrink = new DoubleAnimation(1.4, 0, dur);
         shrink.Completed += (_, _) => Children.Remove(t.El);
@@ -396,7 +424,7 @@ class Unicorn : Canvas
     {
         _mood = Mood.Jump;
         _left = 1.4;
-        _jumpV = 240;
+        _jumpV = 240 * (1 - 0.4 * _shownFat);
         for (var i = 0; i < 3; i++) Float("♥", B(0xFF, 0x6F, 0xAE), 11 + _rnd.Next(0, 5));
         Burst("✦", 4);
     }

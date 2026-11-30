@@ -23,6 +23,16 @@ static class Shortcut
         Set("IconLocation", exe + ",0");
         Set("Description", "Se og hent dine filer fra itslearning");
         lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
+        RefreshIcons();
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
+
+    // Får Stifinder til at vise det nye ikon med det samme i stedet for et gammelt fra ikon-cachen
+    static void RefreshIcons()
+    {
+        try { SHChangeNotify(0x08000000 /* SHCNE_ASSOCCHANGED */, 0, IntPtr.Zero, IntPtr.Zero); } catch { }
     }
 
     public static void Delete()
