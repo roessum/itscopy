@@ -18,8 +18,12 @@ static class Themes
     static Brush? _windowBackground;
     static bool _hooked;
 
+    public static string? Current { get; private set; }
+    public static event Action? Changed;
+
     public static void Apply(string? theme)
     {
+        Current = theme;
         var app = Application.Current;
         foreach (var k in _applied) app.Resources.Remove(k);
         _applied.Clear();
@@ -43,6 +47,7 @@ static class Themes
             EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) => SetBackground((Window)s)));
             _hooked = true;
         }
+        Changed?.Invoke();
     }
 
     static void SetBackground(Window w)

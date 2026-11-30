@@ -1,3 +1,5 @@
+<img src="app/Assets/logo.png" alt="" width="96" align="right">
+
 # itscopy
 
 Tag en lokal kopi af dine filer fra [itslearning](https://itslearning.com): se alle rum, mapper og filer, vis dem direkte, og hent det du vil have. Hent én gang, og derefter kun det nye.

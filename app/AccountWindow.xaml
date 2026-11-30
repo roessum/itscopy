@@ -58,6 +58,8 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <CheckBox x:Name="UnicornBox" Content="🦄 Vis enhjørning i pink tema" Margin="0,10,0,0"
+                              Checked="Unicorn_Changed" Unchecked="Unicorn_Changed"/>
                 </StackPanel>
             </Border>
 

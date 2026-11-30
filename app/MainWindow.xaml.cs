@@ -46,6 +46,9 @@ public partial class MainWindow : Window
         Node.CheckedChanged += UpdateDownloadButton;
         RestorePlacement();
         Closing += (_, _) => SavePlacement();
+        Themes.Changed += UpdateUnicorn;
+        Closed += (_, _) => Themes.Changed -= UpdateUnicorn;
+        UpdateUnicorn();
         Loaded += async (_, _) =>
         {
             Updater.Cleanup();
@@ -56,6 +59,9 @@ public partial class MainWindow : Window
             await LoadAllAsync();
         };
     }
+
+    internal void UpdateUnicorn() =>
+        UnicornHost.Visibility = Themes.Current == "Pink" && _settings.Unicorn && !UnicornHost.IsBroken ? Visibility.Visible : Visibility.Collapsed;
 
     #region Vinduets placering
 

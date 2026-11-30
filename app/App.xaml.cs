@@ -28,3 +28,4 @@ public partial class App : Application
         main.Show();
     }
 }
+

@@ -26,6 +26,7 @@ public partial class AccountWindow : Window
         VersionText.Text = $"Du har version {Updater.Current}. Nye versioner hentes fra GitHub og lægges samme sted som programmet: {Environment.ProcessPath}";
         AutoUpdateBox.IsChecked = main.AutoUpdate;
         RefreshShortcut();
+        UnicornBox.IsChecked = settings.Unicorn;
         ThemeList.ItemsSource = Themes.All.Select(t => new { t.Key, t.Name, IsSelected = t.Key == (settings.Theme ?? "System") }).ToList();
         if (main.FoundUpdate is { } found) ShowFound(found);
         UserText.Text = $"{client.User} · {client.BaseUrl}";
@@ -161,6 +162,14 @@ var firstLast = $"{first} {last}".Trim();
             MessageBox.Show(this, "Kunne ikke ændre genvejen: " + ex.Message, "Genvej");
         }
         RefreshShortcut();
+    }
+
+    void Unicorn_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        _settings.Unicorn = UnicornBox.IsChecked == true;
+        _settings.Save();
+        _main.UpdateUnicorn();
     }
 
     void Theme_Checked(object sender, RoutedEventArgs e)

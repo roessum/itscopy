@@ -5,8 +5,8 @@
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize">
     <StackPanel Margin="28,24,28,24">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-            <TextBlock Text="&#xE7BE;" FontFamily="{StaticResource IconFont}" FontSize="26" VerticalAlignment="Center" Margin="0,0,12,0"
-                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+            <Image Source="/Assets/logo.png" Width="40" Height="40" VerticalAlignment="Center" Margin="0,0,12,0"
+                   RenderOptions.BitmapScalingMode="HighQuality"/>
             <TextBlock Text="itscopy" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center"/>
         </StackPanel>
         <TextBlock Text="Se og hent dine filer fra itslearning" Opacity="0.7" Margin="0,0,0,20"/>

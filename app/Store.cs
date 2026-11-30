@@ -49,6 +49,9 @@ class Settings
     /// <summary>System, Light, Dark eller Pink.</summary>
     public string Theme { get; set; } = "System";
 
+    /// <summary>Enhjørningen nederst i vinduet (kun i pink tema).</summary>
+    public bool Unicorn { get; set; } = true;
+
     /// <summary>null = ikke spurgt endnu om genvej på skrivebordet (spørges ved første start).</summary>
     public bool? DesktopShortcut { get; set; }
 
