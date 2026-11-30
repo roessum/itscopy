@@ -25,6 +25,21 @@ class Unicorn : Canvas
     double _grabX, _grabY;
     readonly ScaleTransform _legScale = new(1, 1, 4, 0);   // benenes tykkelse og længde
     readonly Canvas _ribs = new();
+    Path? _neckOutline, _neckFill;
+    double _neckFat = -1;
+    readonly ScaleTransform _mane = new(1, 1, 71, 4);
+
+    // Halsens bredde: en tynd stilk når den er udsultet, kraftig når den er rund
+    static double NeckWidth(double fat) => 4 + 11 * fat;
+
+    // Halsen fra kroppen (der flytter med maven) op til hovedet
+    static string NeckData(double fat, double bellyScaleX)
+    {
+        var w = NeckWidth(fat);
+        double bx = 46 + 18 * bellyScaleX, by = 38, mx = 66, my = 22, tx = 74, ty = 10;
+        return FormattableString.Invariant(
+            $"M {bx - w / 2},{by - 4} C {mx - w / 2},{my + 4} {tx - w / 2 - 2},{ty + 2} {tx - w * 0.35},{ty - 2} L {tx + w * 0.45},{ty + 2} C {mx + w / 2 + 2},{my} {bx + w / 2},{by - 8} {bx + w / 2},{by + 2} Z");
+    }
 
     class Treat
     {
@@ -168,11 +183,14 @@ class Unicorn : Canvas
         var fills = new Canvas();
         _me.Children.Add(outlines);
         _me.Children.Add(fills);
-        void Part(string data, Brush fill, Transform? t = null)
+        (Path Outline, Path Fill) Part(string data, Brush fill, Transform? t = null)
         {
             var g = Geometry.Parse(data);
-            outlines.Children.Add(new Path { Data = g, Stroke = outline, StrokeThickness = 2.6, StrokeLineJoin = PenLineJoin.Round, RenderTransform = t });
-            fills.Children.Add(new Path { Data = g, Fill = fill, RenderTransform = t });
+            var o = new Path { Data = g, Stroke = outline, StrokeThickness = 2.6, StrokeLineJoin = PenLineJoin.Round, RenderTransform = t };
+            var f = new Path { Data = g, Fill = fill, RenderTransform = t };
+            outlines.Children.Add(o);
+            fills.Children.Add(f);
+            return (o, f);
         }
 
         const string legShape = "M 0,0 L 8,0 C 8,6 7,12 6.6,17 L 1.4,17 C 1,12 0,6 0,0 Z";
@@ -188,7 +206,7 @@ class Unicorn : Canvas
         Part(legShape, far, legT[1]);
         Part(legShape, far, legT[3]);
         Part("M 22,36 C 20,26 30,22 42,23 L 58,24 C 66,25 72,31 71,39 C 70,48 63,53 54,53 L 34,53 C 25,53 21,46 22,36 Z", belly, _belly);
-        Part("M 56,30 C 57,20 62,12 69,8 L 79,14 C 74,20 71,30 70,40 Z", white);
+        (_neckOutline, _neckFill) = Part(NeckData(0.5, 1), white);
         Part("M 66,7 C 70,1 79,0 84,5 C 88,9 90,14 88,18 C 86,21 81,21 76,19 C 71,17 66,15 65,11 Z", white);
         Part("M 69,6 L 69,-3 L 75,4 Z", white);
         Part(legShape, white, legT[0]);
@@ -209,8 +227,10 @@ class Unicorn : Canvas
         _me.Children.Add(new Path { Data = Geometry.Parse("M 70.2,4 L 70.2,0.2 L 73,3.6 Z"), Fill = B(0xFF, 0xC2, 0xDD) });
 
         // Manke: regnbuelokker ned langs halsen + en lille pandelok
+        var mane = new Canvas { RenderTransform = _mane };
         for (var i = 4; i >= 0; i--)
-            _me.Children.Add(Stroke(FormattableString.Invariant($"M {70 - i},{3 + i * 1.5} C {62 - i * 2},{4 + i * 2} {60 - i * 2},{14 + i * 2} {55 - i * 1.5},{26 + i * 1.6}"), rainbow[i], 4.8));
+            mane.Children.Add(Stroke(FormattableString.Invariant($"M {70 - i},{3 + i * 1.5} C {62 - i * 2},{4 + i * 2} {60 - i * 2},{14 + i * 2} {55 - i * 1.5},{26 + i * 1.6}"), rainbow[i], 4.8));
+        _me.Children.Add(mane);
         _me.Children.Add(Stroke("M 72.5,4 C 75.5,6 76.5,9 74.5,11", rainbow[0], 3.4));
 
         // Gyldent snoet horn
@@ -296,6 +316,14 @@ class Unicorn : Canvas
         _legScale.ScaleX = 0.55 + 0.75 * _shownFat;
         _legScale.ScaleY = (66.5 - legTop) / 20.5;                   // og når altid jorden
         _ribs.Opacity = Math.Clamp((0.22 - _shownFat) / 0.22, 0, 0.9);
+        if (Math.Abs(_shownFat - _neckFat) > 0.01)   // halsen tegnes om når tykkelsen ændrer sig
+        {
+            _neckFat = _shownFat;
+            var neck = Geometry.Parse(NeckData(_shownFat, _belly.ScaleX));
+            _neckOutline!.Data = neck;
+            _neckFill!.Data = neck;
+            _mane.ScaleX = 0.4 + 0.6 * Math.Min(1, NeckWidth(_shownFat) / 13);   // manken følger halsen
+        }
         for (var i = 0; i < 4; i++)
         {
             _legPos[i].X = 46 + (LegX[i] + 4 - 46) * Math.Min(_belly.ScaleX, 1.05) - 4 * _legScale.ScaleX;
