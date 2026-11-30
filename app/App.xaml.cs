@@ -14,6 +14,7 @@ public partial class App : Application
         };
 
         var settings = Settings.Load();
+        Themes.Apply(settings.Theme);
         var login = new LoginWindow(settings);
         if (login.ShowDialog() != true || login.Client is null)
         {

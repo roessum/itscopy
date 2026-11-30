@@ -25,6 +25,8 @@ public partial class AccountWindow : Window
         _main = main;
         VersionText.Text = $"Du har version {Updater.Current}. Nye versioner hentes fra GitHub og lægges samme sted som programmet: {Environment.ProcessPath}";
         AutoUpdateBox.IsChecked = main.AutoUpdate;
+        RefreshShortcut();
+        ThemeList.ItemsSource = Themes.All.Select(t => new { t.Key, t.Name, IsSelected = t.Key == (settings.Theme ?? "System") }).ToList();
         if (main.FoundUpdate is { } found) ShowFound(found);
         UserText.Text = $"{client.User} · {client.BaseUrl}";
         Locations.ItemsSource = new[]
@@ -136,6 +138,37 @@ var firstLast = $"{first} {last}".Trim();
         PasswordStatus.Text = text;
         PasswordStatus.Foreground = error ? new SolidColorBrush(Color.FromRgb(0xD1, 0x34, 0x38)) : (Brush)FindResource("TextFillColorSecondaryBrush");
         PasswordStatus.Visibility = Visibility.Visible;
+    }
+
+    void RefreshShortcut()
+    {
+        var exists = Shortcut.Exists;
+        ShortcutText.Text = exists ? "Der ligger en genvej til itscopy på skrivebordet." : "Der er ingen genvej på skrivebordet.";
+        ShortcutButton.Content = exists ? "Fjern genvej" : "Lav genvej";
+    }
+
+    void Shortcut_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var create = !Shortcut.Exists;
+            if (create) Shortcut.Create(); else Shortcut.Delete();
+            _settings.DesktopShortcut = create;
+            _settings.Save();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Kunne ikke ændre genvejen: " + ex.Message, "Genvej");
+        }
+        RefreshShortcut();
+    }
+
+    void Theme_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || (sender as FrameworkElement)?.Tag is not string key) return;
+        _settings.Theme = key;
+        _settings.Save();
+        Themes.Apply(key);
     }
 
     void AutoUpdate_Changed(object sender, RoutedEventArgs e)

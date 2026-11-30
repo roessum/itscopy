@@ -43,6 +43,15 @@ class Settings
     public string Site { get; set; } = "";
     public string? OutputDir { get; set; }
 
+    /// <summary>Hovedvinduets placering og størrelse (null = ikke gemt endnu).</summary>
+    public WindowPlacement? Window { get; set; }
+
+    /// <summary>System, Light, Dark eller Pink.</summary>
+    public string Theme { get; set; } = "System";
+
+    /// <summary>null = ikke spurgt endnu om genvej på skrivebordet (spørges ved første start).</summary>
+    public bool? DesktopShortcut { get; set; }
+
     /// <summary>null = ikke spurgt endnu (spørges ved første start).</summary>
     public bool? AutoUpdate { get; set; }
 
@@ -60,6 +69,15 @@ class Settings
         Directory.CreateDirectory(AppDirs.Roaming);
         File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
     }
+}
+
+class WindowPlacement
+{
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public bool Maximized { get; set; }
 }
 
 static class AppDirs

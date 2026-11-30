@@ -42,12 +42,43 @@
                 </StackPanel>
             </Border>
 
+            <!-- Udseende -->
+            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <StackPanel>
+                    <TextBlock Text="Tema" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                    <ItemsControl x:Name="ThemeList">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton GroupName="Theme" Content="{Binding Name}" Tag="{Binding Key}" IsChecked="{Binding IsSelected, Mode=OneTime}"
+                                             Checked="Theme_Checked" Margin="0,0,20,4" MinWidth="0"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Genvej -->
+            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <DockPanel>
+                    <Button x:Name="ShortcutButton" DockPanel.Dock="Right" Click="Shortcut_Click" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                    <StackPanel>
+                        <TextBlock Text="Genvej på skrivebordet" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="ShortcutText" Opacity="0.75" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <!-- Opdateringer -->
             <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel>
                     <TextBlock Text="Opdateringer" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                    <TextBlock x:Name="VersionText" Opacity="0.75" Margin="0,0,0,10"/>
+                    <TextBlock x:Name="VersionText" Opacity="0.75" Margin="0,0,0,10" TextWrapping="Wrap"/>
                     <CheckBox x:Name="AutoUpdateBox" Content="Kig automatisk efter nye versioner (ved start og hver 6. time)"
                               Checked="AutoUpdate_Changed" Unchecked="AutoUpdate_Changed" Margin="0,0,0,12"/>
                     <WrapPanel>
@@ -75,7 +106,8 @@
                                     <TextBlock Text="{Binding Label}" Opacity="0.75" VerticalAlignment="Top"/>
                                     <StackPanel Grid.Column="1">
                                         <TextBlock TextWrapping="Wrap">
-                                            <Hyperlink Tag="{Binding Path}" Click="Location_Click" ToolTip="Vis i Stifinder">
+                                            <Hyperlink Tag="{Binding Path}" Click="Location_Click" ToolTip="Vis i Stifinder"
+                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}">
                                                 <Run Text="{Binding Path, Mode=OneWay}"/>
                                             </Hyperlink>
                                         </TextBlock>

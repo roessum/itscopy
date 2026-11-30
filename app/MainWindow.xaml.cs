@@ -44,15 +44,61 @@ public partial class MainWindow : Window
         DataContext = this;
         OutputText.Text = OutputDir;
         Node.CheckedChanged += UpdateDownloadButton;
+        RestorePlacement();
+        Closing += (_, _) => SavePlacement();
         Loaded += async (_, _) =>
         {
             Updater.Cleanup();
+            AskAboutShortcut();
             AskAboutAutoUpdate();
             ApplyAutoUpdate();
             await InitWebAsync();
             await LoadAllAsync();
         };
     }
+
+    #region Vinduets placering
+
+    // Gemt placering bruges kun hvis den stadig er synlig (fx efter en ekstra skærm er taget af);
+    // ellers centreres vinduet i en størrelse der passer til skærmen.
+    void RestorePlacement()
+    {
+        double vl = SystemParameters.VirtualScreenLeft, vt = SystemParameters.VirtualScreenTop;
+        double vr = vl + SystemParameters.VirtualScreenWidth, vb = vt + SystemParameters.VirtualScreenHeight;
+        var work = SystemParameters.WorkArea;
+
+        if (_settings.Window is { Width: > 200, Height: > 200 } p &&
+            p.Left + 100 < vr && p.Left + p.Width - 100 > vl && p.Top >= vt - 10 && p.Top + 50 < vb)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Width = p.Width;
+            Height = p.Height;
+            Left = p.Left;
+            Top = p.Top;
+            if (p.Maximized) WindowState = WindowState.Maximized;
+            return;
+        }
+
+        Width = Math.Min(Width, work.Width - 40);
+        Height = Math.Min(Height, work.Height - 40);
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = work.Left + (work.Width - Width) / 2;
+        Top = work.Top + (work.Height - Height) / 2;
+    }
+
+    void SavePlacement()
+    {
+        var r = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+        if (r.IsEmpty || r.Width <= 0) return;
+        _settings.Window = new WindowPlacement
+        {
+            Left = r.Left, Top = r.Top, Width = r.Width, Height = r.Height,
+            Maximized = WindowState == WindowState.Maximized,
+        };
+        _settings.Save();
+    }
+
+    #endregion
 
     #region Opdatering og konto
 
@@ -63,7 +109,28 @@ public partial class MainWindow : Window
     internal UpdateInfo? FoundUpdate => _update;
     internal bool AutoUpdate => _settings.AutoUpdate == true;
 
-    // Spørges kun første gang; svaret kan ændres under Konto
+    // Spørges kun første gang; svaret huskes og kan ændres under Konto
+    void AskAboutShortcut()
+    {
+        if (_settings.DesktopShortcut is not null) return;
+        if (Shortcut.Exists)
+        {
+            _settings.DesktopShortcut = true;
+            _settings.Save();
+            return;
+        }
+        var answer = MessageBox.Show(this,
+            "Vil du have en genvej til itscopy på skrivebordet?\n\nDu kan altid lave eller fjerne den under Konto.",
+            "Genvej", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        _settings.DesktopShortcut = answer == MessageBoxResult.Yes;
+        _settings.Save();
+        if (_settings.DesktopShortcut == true)
+        {
+            try { Shortcut.Create(); }
+            catch (Exception ex) { MessageBox.Show(this, "Kunne ikke lave genvejen: " + ex.Message, "Genvej"); }
+        }
+    }
+
     void AskAboutAutoUpdate()
     {
         if (_settings.AutoUpdate is not null) return;
