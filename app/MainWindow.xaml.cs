@@ -46,10 +46,57 @@ public partial class MainWindow : Window
         Node.CheckedChanged += UpdateDownloadButton;
         Loaded += async (_, _) =>
         {
+            Updater.Cleanup();
+            _ = CheckForUpdateAsync();
             await InitWebAsync();
             await LoadAllAsync();
         };
     }
+
+    #region Opdatering og konto
+
+    UpdateInfo? _update;
+
+    async Task CheckForUpdateAsync()
+    {
+        _update = await Updater.CheckAsync();
+        if (_update is null) return;
+        UpdateText.Text = $"Opdatering fundet: version {_update.Version} (du har {Updater.Current}). Opdater nu?";
+        UpdateBar.Visibility = Visibility.Visible;
+    }
+
+    async void UpdateNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_update is null) return;
+        if (_downloadCts is not null)
+        {
+            SetStatus("Vent til hentningen er færdig, eller tryk Stop, før du opdaterer.");
+            return;
+        }
+        UpdateNowButton.IsEnabled = false;
+        try
+        {
+            var progress = new Progress<double>(p => UpdateText.Text = $"Henter version {_update.Version}… {p:0}%");
+            await Updater.ApplyAsync(_update, progress);
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            UpdateText.Text = "Opdateringen fejlede: " + ex.Message;
+            UpdateNowButton.IsEnabled = true;
+        }
+    }
+
+    void UpdateNotes_Click(object sender, RoutedEventArgs e)
+    {
+        if (_update is not null) Process.Start(new ProcessStartInfo(_update.PageUrl) { UseShellExecute = true });
+    }
+
+    void UpdateLater_Click(object sender, RoutedEventArgs e) => UpdateBar.Visibility = Visibility.Collapsed;
+
+    void Account_Click(object sender, RoutedEventArgs e) => new AccountWindow(_client, _settings) { Owner = this }.ShowDialog();
+
+    #endregion
 
     #region Indlæsning af træet
 
@@ -180,7 +227,7 @@ public partial class MainWindow : Window
                 {
                     var dir = Path.Combine(_cacheDir, Names.Safe(n.Element.Id));
                     var progress = new Progress<(long Done, long? Total)>(p => SetInfoProgress(p.Done, p.Total));
-                    path = await _client.DownloadAsync(r.DownloadUrl, n.Title, (b, ext) => Path.Combine(dir, b + ext), progress);
+                    path = await _client.DownloadAsync(r.DownloadUrl, n.Title, (b, ext) => Path.Combine(dir, b + ext), progress, default, r.FileName);
                     if (path is not null) _cache[n.Key] = path;
                 }
                 if (version != _previewVersion) return;
@@ -442,7 +489,7 @@ public partial class MainWindow : Window
         var r = await _client.ResolveAsync(n.Element!.Url!, ct);
         if (r.DownloadUrl is not null)
         {
-            var path = await _client.DownloadAsync(r.DownloadUrl, n.Title, (b, ext) => TargetPath(n, dir, b, ext), null, ct);
+            var path = await _client.DownloadAsync(r.DownloadUrl, n.Title, (b, ext) => TargetPath(n, dir, b, ext), null, ct, r.FileName);
             if (path is not null) return (path, "fil");
         }
 

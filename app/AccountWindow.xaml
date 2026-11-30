@@ -1,0 +1,103 @@
+<Window x:Class="ItsCopy.AccountWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="itscopy - konto" Width="760" Height="760" MinWidth="560" MinHeight="420"
+        WindowStartupLocation="CenterOwner">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,24">
+
+            <!-- Profil -->
+            <DockPanel Margin="0,0,0,20">
+                <Border DockPanel.Dock="Left" Width="72" Height="72" CornerRadius="36" Margin="0,0,18,0" ClipToBounds="True"
+                        Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                    <Grid>
+                        <TextBlock x:Name="AvatarGlyph" Text="&#xE77B;" FontFamily="{StaticResource IconFont}" FontSize="32"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6"/>
+                        <Ellipse x:Name="Avatar" Visibility="Collapsed"/>
+                    </Grid>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="NameText" FontSize="24" FontWeight="SemiBold" Text="Henter profil…"/>
+                    <TextBlock x:Name="UserText" Opacity="0.7" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Adgangskode -->
+            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <StackPanel>
+                    <TextBlock Text="Adgangskode" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,12"
+                               Text="Har du skiftet kodeord på itslearning, så skriv det nye her. Det bliver testet og gemt krypteret, så kun din Windows-bruger kan læse det. Selve kodeordet på itslearning skiftes på itslearnings hjemmeside."/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" x:Name="SavePasswordButton" Content="Test og gem" Margin="8,0,0,0" MinWidth="110"
+                                Style="{DynamicResource AccentButtonStyle}" Click="SavePassword_Click"/>
+                        <PasswordBox x:Name="NewPassword"/>
+                    </DockPanel>
+                    <TextBlock x:Name="PasswordStatus" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+                    <WrapPanel Margin="0,12,0,0">
+                        <Button Content="Åbn itslearning" Click="OpenItsl_Click" Margin="0,0,8,0"/>
+                        <Button Content="Log ud og glem login" Click="Logout_Click"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Hvor ligger det -->
+            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <StackPanel>
+                    <TextBlock Text="Hvor ligger det?" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <ItemsControl x:Name="Locations">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Label}" Opacity="0.75" VerticalAlignment="Top"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock TextWrapping="Wrap">
+                                            <Hyperlink Tag="{Binding Path}" Click="Location_Click" ToolTip="Vis i Stifinder">
+                                                <Run Text="{Binding Path, Mode=OneWay}"/>
+                                            </Hyperlink>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Note}" Opacity="0.6" FontSize="12" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Alt om brugeren -->
+            <Border Padding="16" CornerRadius="8" BorderThickness="1"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Kopiér alt" Click="CopyAll_Click"/>
+                        <TextBlock Text="Alt itslearning oplyser om dig" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock x:Name="InfoStatus" Opacity="0.7" Text="Henter…"/>
+                    <ItemsControl x:Name="InfoList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="260"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Key}" Opacity="0.7" TextTrimming="CharacterEllipsis" ToolTip="{Binding Key}"
+                                               FontWeight="{Binding Weight}" Margin="{Binding Indent}"/>
+                                    <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                                             Background="Transparent" Padding="0" MinHeight="0" TextWrapping="Wrap"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

@@ -13,8 +13,25 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
+        <StackPanel Grid.Row="0">
+        <!-- Opdatering fundet -->
+        <Border x:Name="UpdateBar" Visibility="Collapsed" Margin="16,12,16,0" Padding="16,10" CornerRadius="8"
+                Background="{DynamicResource AccentFillColorDefaultBrush}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="UpdateNowButton" Content="Opdater nu" Click="UpdateNow_Click" Margin="8,0,0,0" MinWidth="110"/>
+                    <Button Content="Se nyheder" Click="UpdateNotes_Click" Margin="8,0,0,0"/>
+                    <Button Content="Senere" Click="UpdateLater_Click" Margin="8,0,0,0"/>
+                </StackPanel>
+                <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="18" VerticalAlignment="Center" Margin="0,0,12,0"
+                           Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                <TextBlock x:Name="UpdateText" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+            </DockPanel>
+        </Border>
+
         <!-- Værktøjslinje -->
-        <DockPanel Grid.Row="0" Margin="16,12,16,8" LastChildFill="False">
+        <DockPanel Margin="16,12,16,8" LastChildFill="False">
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="&#xE7BE;" FontFamily="{StaticResource IconFont}" FontSize="22" VerticalAlignment="Center"
                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,10,0"/>
@@ -50,9 +67,16 @@
                         <TextBlock x:Name="OutputText" VerticalAlignment="Center" MaxWidth="280" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                 </Button>
-                <Button Content="Skift mappe…" Click="ChangeOutput_Click"/>
+                <Button Content="Skift mappe…" Click="ChangeOutput_Click" Margin="0,0,8,0"/>
+                <Button Click="Account_Click" ToolTip="Profil, adgangskode og hvor tingene ligger">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE77B;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Konto" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </DockPanel>
+        </StackPanel>
 
         <Grid Grid.Row="1" Margin="16,0,16,0">
             <Grid.ColumnDefinitions>

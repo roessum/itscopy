@@ -462,9 +462,23 @@ function Get-Links([string]$Html, $BaseUri, [string]$Pattern) {
     }
 }
 
+function Get-WopiDownload([string]$Html) {
+    $tok = [regex]::Match($Html, "(?i)accessTokenInput\.value\s*=\s*['""]([^'""]+)['""]")
+    $src = [regex]::Match($Html, '(?i)WOPISrc(?:=|\\x253d|%3d)([^&''"\\]+(?:\\x25[0-9a-f]{2}[^&''"\\]*)*)')
+    if (-not $tok.Success -or -not $src.Success) { return $null }
+    # WOPISrc står JS- og URL-kodet (fx https\x253a\x252f\x252f...)
+    $u = [regex]::Replace($src.Groups[1].Value, '(?i)\\x([0-9a-f]{2})', { param($m) [string][char][Convert]::ToInt32($m.Groups[1].Value, 16) })
+    for ($i = 0; $i -lt 3 -and $u -match '%[0-9a-fA-F]{2}'; $i++) { $u = [uri]::UnescapeDataString($u) }
+    if (-not (Test-ItslHost $u)) { return $null }
+    $q = 'access_token=' + [uri]::EscapeDataString($tok.Groups[1].Value)
+    $name = $null
+    try { $name = (Invoke-RestMethod -Uri "$($u)?$q" -UseBasicParsing).BaseFileName } catch { }   # CheckFileInfo
+    return @{ Url = "$u/contents?$q"; FileName = $name }
+}
+
 # Svarer til at klikke "Åbn"/"Download": følger iframes (op til 4 niveauer) til fil-linket
 function Resolve-Element([string]$Url) {
-    $result = @{ DownloadUrl = $null; Html = $null; FinalUrl = $Url }
+    $result = @{ DownloadUrl = $null; Html = $null; FinalUrl = $Url; FileName = $null }
     $next   = $Url
     for ($i = 0; $i -lt 4 -and $next; $i++) {
         $resp  = Invoke-WebRequest -Uri $next -WebSession $script:Web -UseBasicParsing -MaximumRedirection 10
@@ -492,6 +506,10 @@ function Resolve-Element([string]$Url) {
         } | Select-Object -First 1
         if ($dl) { $result.DownloadUrl = $dl; break }
 
+        # Office-filer (pptx/docx/xlsx) vises via Office Online (WOPI); filen ligger på <WOPISrc>/contents
+        $wopi = Get-WopiDownload $html
+        if ($wopi) { $result.DownloadUrl = $wopi.Url; $result.FileName = $wopi.FileName; break }
+
         $next = Get-Links $html $final '(?i)<iframe[^>]+src\s*=\s*["'']([^"'']+)["'']' |
                 Where-Object { Test-ItslHost $_ } | Select-Object -First 1
     }
@@ -509,14 +527,20 @@ function Get-Extension([string]$ContentDisposition, $Uri) {
     return ''
 }
 
-function Save-Download([string]$Url, [string]$Dir, $Element) {
+function Save-Download([string]$Url, [string]$Dir, $Element, [string]$FileName) {
     $tmp = Join-Path $Dir ('.itscopy-' + [guid]::NewGuid().ToString('N') + '.part')
     try {
         $resp = Invoke-WebRequest -Uri $Url -WebSession $script:Web -OutFile $tmp -PassThru -UseBasicParsing
-        if ((Get-Header $resp 'Content-Type') -like 'text/html*') { return $null }
+        $cd   = Get-Header $resp 'Content-Disposition'
+        # HTML er kun en fejl-/login-side, hvis det ikke tydeligt er sendt som en fil (fx en uploadet .html-fil)
+        if ((Get-Header $resp 'Content-Type') -like 'text/html*' -and
+            "$cd" -notmatch '(?i)(attachment|filename)' -and
+            $Url -notmatch '(?i)(downloadredirect|isDownloadRequest=1|/contents\?access_token=)') { return $null }
         # Navnet tages fra titlen (korrekt æøå), endelsen fra serveren
-        $ext  = Get-Extension (Get-Header $resp 'Content-Disposition') (Get-ResponseUri $resp)
+        $ext  = Get-Extension $cd (Get-ResponseUri $resp)
+        if (-not $ext -and $FileName) { $ext = Get-Extension "filename=$FileName" $null }
         if (-not $ext) { $ext = Get-Extension $null $Url }
+        if (-not $ext) { $ext = Get-Extension "filename=$($Element.Title)" $null }
         $base = $Element.Title
         if ($ext -and $base.EndsWith($ext, [StringComparison]::OrdinalIgnoreCase)) { $base = $base.Substring(0, $base.Length - $ext.Length) }
         $target = Get-TargetPath $Dir (Get-SafeName $base) $ext $Element.Id
@@ -563,7 +587,7 @@ function Save-Element($Element, [string]$Dir, [int]$Depth, $Log) {
     try {
         $resolved = Resolve-Element $Element.Url
         $path = $null
-        if ($resolved.DownloadUrl) { $path = Save-Download $resolved.DownloadUrl $Dir $Element }
+        if ($resolved.DownloadUrl) { $path = Save-Download $resolved.DownloadUrl $Dir $Element $resolved.FileName }
         if ($path) {
             $kind = 'fil'
             $script:Stats.Files++
