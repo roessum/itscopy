@@ -392,6 +392,8 @@ public partial class MainWindow : Window
         OpenButton.IsEnabled = _shownPath is not null || LocalPath(n) is not null;
         ShowInFolderButton.IsEnabled = isItem ? LocalPath(n) is not null : Directory.Exists(Path.Combine(OutputDir, n.RelDir));
         BrowserButton.IsEnabled = n.Element?.Url is not null || n.Kind == NodeKind.Course;
+        ChatGptButton.IsEnabled = ClaudeButton.IsEnabled = FilesFor(n).Count > 0;
+        UpdateAiButtons();
     }
 
     async Task ShowFileAsync(string path)
@@ -699,6 +701,64 @@ public partial class MainWindow : Window
         if (LocalPath(_selected) is { } file) Process.Start("explorer.exe", $"/select,\"{file}\"");
         else if (Directory.Exists(Path.Combine(OutputDir, _selected.RelDir))) Process.Start("explorer.exe", $"\"{Path.Combine(OutputDir, _selected.RelDir)}\"");
     }
+
+    #region Send til ChatGPT / Claude
+
+    const int MaxAiFiles = 10;
+
+    /// <summary>Knapperne vises kun for de tjenester man har tilføjet under Konto.</summary>
+    internal void UpdateAiButtons()
+    {
+        ChatGptButton.Visibility = _settings.ChatGpt ? Visibility.Visible : Visibility.Collapsed;
+        ClaudeButton.Visibility = _settings.Claude ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Filer der ligger på computeren for et element eller en mappe (hentede filer, eller den viste forhåndsvisning)
+    List<string> FilesFor(Node n)
+    {
+        IEnumerable<string?> paths = n.Kind == NodeKind.Item
+            ? [LocalPath(n) ?? (n == _selected ? _shownPath : null) ?? CachedPath(n)]
+            : n.Items().Select(LocalPath);
+        return paths.OfType<string>()
+                    .Where(p => File.Exists(p) && !p.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+    }
+
+    // Der findes ikke et "log ind med ChatGPT/Claude" som andre programmer kan bruge, så i stedet
+    // lægges filerne i udklipsholderen og chatten åbnes; man sætter dem ind med Ctrl+V.
+    void SendToAi_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected is null || (sender as FrameworkElement)?.Tag is not string target) return;
+        var files = FilesFor(_selected);
+        if (files.Count == 0)
+        {
+            SetStatus("Hent filerne først (eller klik på en fil, så den vises), før de kan sendes.");
+            return;
+        }
+        var name = target == "claude" ? "Claude" : "ChatGPT";
+        var url = target == "claude" ? "https://claude.ai/new" : "https://chatgpt.com/";
+        var skipped = Math.Max(0, files.Count - MaxAiFiles);
+        files = files.Take(MaxAiFiles).ToList();
+
+        var list = new System.Collections.Specialized.StringCollection();
+        list.AddRange(files.ToArray());
+        try { Clipboard.SetFileDropList(list); }
+        catch (Exception ex)
+        {
+            SetStatus("Kunne ikke kopiere filerne: " + ex.Message);
+            return;
+        }
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+
+        var what = files.Count == 1 ? $"\"{Path.GetFileName(files[0])}\" er kopieret" : $"{files.Count} filer er kopieret";
+        var more = skipped > 0 ? $" ({skipped} mere er sprunget over, højst {MaxAiFiles} ad gangen)" : "";
+        SetStatus($"{what}{more}. Tryk Ctrl+V i {name} for at sætte dem ind.");
+        MessageBox.Show(this, $"{what}{more}.\n\n{name} åbner nu i din browser. Log ind med din egen konto, klik i beskedfeltet og tryk Ctrl+V for at sætte {(files.Count == 1 ? "filen" : "filerne")} ind.\n\nHusk: det du sender, bliver delt med {name}.",
+            $"Send til {name}", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    #endregion
 
     void OpenInBrowser_Click(object sender, RoutedEventArgs e)
     {

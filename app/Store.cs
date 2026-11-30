@@ -49,6 +49,10 @@ class Settings
     /// <summary>System, Light, Dark eller Pink.</summary>
     public string Theme { get; set; } = "System";
 
+    /// <summary>Knapper til at sende filer til ChatGPT / Claude (tilføjes under Konto).</summary>
+    public bool ChatGpt { get; set; }
+    public bool Claude { get; set; }
+
     /// <summary>Enhjørningen nederst i vinduet (kun i pink tema).</summary>
     public bool Unicorn { get; set; } = true;
 

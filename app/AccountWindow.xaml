@@ -63,6 +63,18 @@
                 </StackPanel>
             </Border>
 
+            <!-- ChatGPT og Claude -->
+            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <StackPanel>
+                    <TextBlock Text="ChatGPT og Claude" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,12"
+                               Text="Tilføj dem du bruger, så får du en knap ved dine filer. Den kopierer filen (eller de hentede filer i en mappe) og åbner chatten i din browser, hvor du sætter dem ind med Ctrl+V og bruger din egen konto. itscopy logger ikke ind og ser ikke dine samtaler. Det du sender, bliver delt med tjenesten."/>
+                    <CheckBox x:Name="ChatGptBox" Content="Tilføj ChatGPT" Checked="Ai_Changed" Unchecked="Ai_Changed" Margin="0,0,0,6"/>
+                    <CheckBox x:Name="ClaudeBox" Content="Tilføj Claude" Checked="Ai_Changed" Unchecked="Ai_Changed"/>
+                </StackPanel>
+            </Border>
+
             <!-- Genvej -->
             <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">

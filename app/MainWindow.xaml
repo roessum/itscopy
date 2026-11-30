@@ -160,6 +160,20 @@
                             <Button x:Name="BrowserButton" Click="OpenInBrowser_Click" Margin="8,0,0,0" ToolTip="Åbn i itslearning (browser)">
                                 <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
                             </Button>
+                            <Button x:Name="ChatGptButton" Click="SendToAi_Click" Tag="chatgpt" Margin="8,0,0,0"
+                                    ToolTip="Kopiér filen/filerne og åbn ChatGPT. Tryk Ctrl+V i chatten for at sætte dem ind.">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8BD;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="ChatGPT" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ClaudeButton" Click="SendToAi_Click" Tag="claude" Margin="8,0,0,0"
+                                    ToolTip="Kopiér filen/filerne og åbn Claude. Tryk Ctrl+V i chatten for at sætte dem ind.">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8BD;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Claude" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock x:Name="PreviewTitle" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Vælg en fil til venstre"/>

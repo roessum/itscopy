@@ -17,7 +17,14 @@ namespace ItsCopy;
 /// </summary>
 class Unicorn : Canvas
 {
-    enum Mood { Walk, Gallop, Stand, Jump, Sit, Sleep, Seek, Chomp }
+    enum Mood { Walk, Gallop, Stand, Jump, Sit, Sleep, Seek, Chomp, Dangle }
+
+    // Træk med musen
+    bool _pressed, _dragging;
+    Point _pressAt;
+    double _grabX, _grabY;
+    readonly ScaleTransform _legScale = new(1, 1, 4, 0);   // benenes tykkelse og længde
+    readonly Canvas _ribs = new();
 
     class Treat
     {
@@ -82,7 +89,48 @@ class Unicorn : Canvas
         _me.Children.Insert(0, new Rectangle { Width = W - 16, Height = H - 10, Fill = Brushes.Transparent, Margin = new Thickness(10, 4, 0, 0) });
         _me.Cursor = Cursors.Hand;
         _me.ToolTip = "Giv mig godbidder! 🦄";
-        _me.MouseLeftButtonDown += (_, e) => { Feed(); e.Handled = true; };
+        _me.MouseLeftButtonDown += (_, e) =>
+        {
+            _pressed = true;
+            _dragging = false;
+            _pressAt = e.GetPosition(this);
+            _grabX = _pressAt.X - _x;
+            _grabY = _pressAt.Y - (GetTop(_me) + _bob.Y);
+            _me.CaptureMouse();
+            e.Handled = true;
+        };
+        _me.MouseMove += (_, e) =>
+        {
+            if (!_pressed) return;
+            var p = e.GetPosition(this);
+            if (!_dragging && (p - _pressAt).Length < 5) return;
+            _dragging = true;
+            _mood = Mood.Dangle;
+            _target = null;
+            _x = Math.Clamp(p.X - _grabX, 8, Math.Max(8, ActualWidth - W - 8));
+            _jumpY = Math.Clamp(Height - H - 2 - (p.Y - _grabY), 0, 420);
+            _jumpV = 0;
+        };
+        _me.MouseLeftButtonUp += (_, e) =>
+        {
+            if (!_pressed) return;
+            _pressed = false;
+            _me.ReleaseMouseCapture();
+            e.Handled = true;
+            if (!_dragging) { Feed(); return; }
+            _dragging = false;
+            _mood = Mood.Jump;   // slipper: falder ned
+            _left = 1.5;
+            _jumpV = 0;
+            if (_jumpY > 20) Float("wiii!", B(0xD6, 0x33, 0x84), 11);
+        };
+        _me.LostMouseCapture += (_, _) =>
+        {
+            if (!_dragging) return;
+            _pressed = _dragging = false;
+            _mood = Mood.Jump;
+            _left = 1.5;
+        };
         _me.RenderTransform = new TransformGroup { Children = { _flip, _tilt, _bob } };
         _timer.Tick += (_, _) => Step(0.033);
         IsVisibleChanged += (_, _) => { if (IsVisible) _timer.Start(); else _timer.Stop(); };
@@ -134,7 +182,7 @@ class Unicorn : Canvas
         {
             _legs[i] = new RotateTransform(0, 4, 0);
             _legPos[i] = new TranslateTransform(legX[i], 46);
-            legT[i] = new TransformGroup { Children = { _legs[i], _legPos[i] } };
+            legT[i] = new TransformGroup { Children = { _legScale, _legs[i], _legPos[i] } };
         }
 
         Part(legShape, far, legT[1]);
@@ -145,6 +193,12 @@ class Unicorn : Canvas
         Part("M 69,6 L 69,-3 L 75,4 Z", white);
         Part(legShape, white, legT[0]);
         Part(legShape, white, legT[2]);
+
+        // Ribben der kan ses, når den er helt udsultet
+        foreach (var rib in new[] { "M 36,29 Q 33.5,38 36,47", "M 42,28 Q 39.5,38 42,48", "M 48,28 Q 45.5,38 48,48", "M 54,29 Q 51.5,38 54,47" })
+            _ribs.Children.Add(new Path { Data = Geometry.Parse(rib), Stroke = outline, StrokeThickness = 1.1, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+        _ribs.RenderTransform = _belly;
+        fills.Children.Add(_ribs);
 
         // Hove
         const string hoofShape = "M 1,16 L 7,16 L 7.6,20 C 7.6,21.2 0.4,21.2 0.4,20 Z";
@@ -223,8 +277,9 @@ class Unicorn : Canvas
         var max = ActualWidth - W - 8;
 
         // Godbidder går forud for alt andet (den vågner også op for at spise)
-        if (_treats.Count > 0 && _mood is not (Mood.Seek or Mood.Chomp) && _jumpY == 0) _mood = Mood.Seek;
-        if (_mood == Mood.Seek) SeekTreat(dt, max);
+        if (_treats.Count > 0 && _mood is not (Mood.Seek or Mood.Chomp or Mood.Dangle) && _jumpY == 0) _mood = Mood.Seek;
+        if (_mood == Mood.Dangle) { }   // bliver holdt med musen
+        else if (_mood == Mood.Seek) SeekTreat(dt, max);
         else if (_mood == Mood.Chomp) { if (_left <= 0) { if (_treats.Count > 0) _mood = Mood.Seek; else Celebrate(); } }
         else if (_left <= 0 && _jumpY == 0) NewMood();
 
@@ -234,18 +289,27 @@ class Unicorn : Canvas
         var burn = _mood switch { Mood.Gallop => 0.035, Mood.Walk or Mood.Jump => 0.016, Mood.Seek when _seekMoving => 0.008, _ => 0 };
         _fat = Math.Max(0, _fat - burn * dt);
         _shownFat += (_fat - _shownFat) * Math.Min(1, dt * 3);   // vokser/skrumper blødt
-        _belly.ScaleX = 0.8 + 0.5 * _shownFat;
-        _belly.ScaleY = 0.74 + 0.6 * _shownFat;
-        for (var i = 0; i < 4; i++) _legPos[i].X = 46 + (LegX[i] + 4 - 46) * _belly.ScaleX - 4;   // benene sidder under maven
+        // 0 = næsten uhyggeligt tynd (smal stribe, lange pibede ben, ribben), 1 = næsten en kugle med stumpede ben
+        _belly.ScaleX = 0.62 + 0.75 * _shownFat;
+        _belly.ScaleY = 0.28 + 1.47 * _shownFat;
+        var legTop = Math.Min(38 + 15 * _belly.ScaleY - 4, 58);    // benene starter under maven
+        _legScale.ScaleX = 0.55 + 0.75 * _shownFat;
+        _legScale.ScaleY = (66.5 - legTop) / 20.5;                   // og når altid jorden
+        _ribs.Opacity = Math.Clamp((0.22 - _shownFat) / 0.22, 0, 0.9);
+        for (var i = 0; i < 4; i++)
+        {
+            _legPos[i].X = 46 + (LegX[i] + 4 - 46) * Math.Min(_belly.ScaleX, 1.05) - 4 * _legScale.ScaleX;
+            _legPos[i].Y = legTop;
+        }
         _x += speed * _dir * dt;
         if (_x < 8) { _x = 8; _dir = 1; }
         if (_x > max) { _x = max; _dir = -1; }
 
         // Ben, hoved og hale
         var seekLegs = _mood == Mood.Seek && _seekMoving;
-        var legSpeed = _mood switch { Mood.Gallop => 16, Mood.Walk or Mood.Jump => 8, _ => seekLegs ? 13 : 0 };
+        var legSpeed = _mood switch { Mood.Gallop => 16, Mood.Dangle => 20, Mood.Walk or Mood.Jump => 8, _ => seekLegs ? 13 : 0 };
         _phase += legSpeed * dt;
-        var swing = _mood switch { Mood.Gallop => 32, Mood.Walk => 20, _ => seekLegs ? 28 : 0 };
+        var swing = _mood switch { Mood.Gallop => 32, Mood.Dangle => 26, Mood.Walk => 20, _ => seekLegs ? 28 : 0 };   // sprælder i luften
         for (var i = 0; i < 4; i++)
             _legs[i].Angle = _mood == Mood.Sit || _mood == Mood.Sleep
                 ? (i < 2 ? -70 : 65)
@@ -253,7 +317,7 @@ class Unicorn : Canvas
         _tail.Angle = Math.Sin(_t * (_mood == Mood.Sleep ? 1 : 4)) * (_mood == Mood.Sleep ? 3 : 12);
 
         // Hop
-        if (_mood == Mood.Jump || _jumpY > 0)
+        if ((_mood == Mood.Jump || _jumpY > 0) && _mood != Mood.Dangle)
         {
             _jumpV -= 520 * dt;
             _jumpY = Math.Max(0, _jumpY + _jumpV * dt);
@@ -274,6 +338,7 @@ class Unicorn : Canvas
         {
             Mood.Jump => -Math.Clamp(_jumpV / 25, -8, 8),
             Mood.Sleep => 4,
+            Mood.Dangle => Math.Sin(_t * 5) * 7,   // svinger lidt, mens den bliver holdt
             Mood.Chomp => 9 * _dir * Math.Abs(Math.Sin(_t * 14)),   // nikker ned og tygger
             _ => 0,
         };

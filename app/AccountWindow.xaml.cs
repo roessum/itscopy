@@ -27,6 +27,8 @@ public partial class AccountWindow : Window
         AutoUpdateBox.IsChecked = main.AutoUpdate;
         RefreshShortcut();
         UnicornBox.IsChecked = settings.Unicorn;
+        ChatGptBox.IsChecked = settings.ChatGpt;
+        ClaudeBox.IsChecked = settings.Claude;
         ThemeList.ItemsSource = Themes.All.Select(t => new { t.Key, t.Name, IsSelected = t.Key == (settings.Theme ?? "System") }).ToList();
         if (main.FoundUpdate is { } found) ShowFound(found);
         UserText.Text = $"{client.User} · {client.BaseUrl}";
@@ -162,6 +164,15 @@ var firstLast = $"{first} {last}".Trim();
             MessageBox.Show(this, "Kunne ikke ændre genvejen: " + ex.Message, "Genvej");
         }
         RefreshShortcut();
+    }
+
+    void Ai_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        _settings.ChatGpt = ChatGptBox.IsChecked == true;
+        _settings.Claude = ClaudeBox.IsChecked == true;
+        _settings.Save();
+        _main.UpdateAiButtons();
     }
 
     void Unicorn_Changed(object sender, RoutedEventArgs e)
