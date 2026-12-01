@@ -11,6 +11,7 @@ public partial class LoginWindow : Window
     internal LoginWindow(Settings settings)
     {
         InitializeComponent();
+        PasswordHint.Text = Lang.T("password_help");
         _settings = settings;
         SiteBox.Text = settings.Site;
 
@@ -35,7 +36,7 @@ public partial class LoginWindow : Window
         var password = PasswordBox.Password;
         if (site.Length == 0 || user.Length == 0 || password.Length == 0)
         {
-            ShowError("Udfyld skole, brugernavn og kodeord.");
+            ShowError(Lang.T("login.fill_all"));
             return;
         }
 
@@ -53,7 +54,7 @@ public partial class LoginWindow : Window
         }
         catch (Exception ex)
         {
-            ShowError(ex.Message);
+            ShowError(ex.Message + "\n\n" + Lang.T("login.failed_hint"));
             PasswordBox.Focus();
         }
         finally
@@ -67,6 +68,18 @@ public partial class LoginWindow : Window
         LoginButton.IsEnabled = !busy;
         Busy.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         if (busy) ErrorText.Visibility = Visibility.Collapsed;
+    }
+
+    void Forgot_Click(object sender, RoutedEventArgs e)
+    {
+        var site = SiteBox.Text.Trim();
+        if (site.Length == 0)
+        {
+            ShowError(Lang.T("login.site_first"));
+            SiteBox.Focus();
+            return;
+        }
+        ForgotPasswordWindow.Open(this, ItslClient.ResolveBaseUrl(site), UserBox.Text.Trim());
     }
 
     void ShowError(string message)

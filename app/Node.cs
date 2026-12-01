@@ -13,7 +13,7 @@ public class Node(NodeKind kind, string title, Node? parent) : INotifyPropertyCh
     public static event Action? CheckedChanged;
 
     public NodeKind Kind { get; } = kind;
-    public string Title { get; } = string.IsNullOrWhiteSpace(title) ? "(uden titel)" : title;
+    public string Title { get; } = string.IsNullOrWhiteSpace(title) ? Lang.T("node.untitled") : title;
     public Node? Parent { get; } = parent;
     public Element? Element { get; init; }
     public CourseInfo? Course { get; init; }
@@ -56,9 +56,9 @@ public class Node(NodeKind kind, string title, Node? parent) : INotifyPropertyCh
     public int Total => Kind == NodeKind.Item ? 1 : Children.Sum(c => c.Total);
     public int Downloaded => Kind == NodeKind.Item ? (IsDownloaded ? 1 : 0) : Children.Sum(c => c.Downloaded);
 
-    public string Badge => Error is not null ? "fejl"
+    public string Badge => Error is not null ? Lang.T("node.error")
         : Kind == NodeKind.Item ? (IsDownloaded ? "✓" : "")
-        : IsLoading ? "indlæser…"
+        : IsLoading ? Lang.T("node.loading")
         : $"{Downloaded}/{Total}";
 
     public void RefreshBadge()
@@ -133,14 +133,20 @@ public class Node(NodeKind kind, string title, Node? parent) : INotifyPropertyCh
     public Visibility Visibility { get => _visibility; set { _visibility = value; Changed(); } }
 
     /// <summary>Viser kun punkter der matcher (eller har efterkommere der matcher).</summary>
-    public bool ApplyFilter(string text)
+    /// <param name="onlyChecked">Søg kun i det der har flueben (mapper med flueben og deres indhold).</param>
+    public bool ApplyFilter(string text, bool onlyChecked = false)
     {
+        if (onlyChecked && IsChecked == false)
+        {
+            Visibility = Visibility.Collapsed;
+            return false;
+        }
         var self = text.Length == 0 || Title.Contains(text, StringComparison.CurrentCultureIgnoreCase);
         var any = false;
-        foreach (var c in Children) any |= c.ApplyFilter(self ? "" : text);
+        foreach (var c in Children) any |= c.ApplyFilter(self ? "" : text, onlyChecked);
         var visible = self || any;
         Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        if (text.Length > 0 && any) IsExpanded = true;
+        if ((text.Length > 0 || onlyChecked) && any) IsExpanded = true;
         return visible;
     }
 

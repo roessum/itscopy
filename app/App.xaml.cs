@@ -9,11 +9,12 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += (_, args) =>
         {
-            MessageBox.Show(args.Exception.Message, "itscopy - fejl", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(args.Exception.Message, Lang.T("app.error_title"), MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
         };
 
         var settings = Settings.Load();
+        Lang.Load(settings.Language);
         Themes.Apply(settings.Theme);
         var login = new LoginWindow(settings);
         if (login.ShowDialog() != true || login.Client is null)

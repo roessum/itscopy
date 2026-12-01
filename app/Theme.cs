@@ -6,12 +6,12 @@ namespace ItsCopy;
 // Temaer oven på WPF's Windows 11-tema (Fluent). "Pink" er det lyse tema med pink farver i stedet for Windows' accentfarve.
 static class Themes
 {
-    public static readonly (string Key, string Name)[] All =
+    public static (string Key, string Name)[] All =>
     [
-        ("System", "Som Windows"),
-        ("Light", "Lys"),
-        ("Dark", "Mørk"),
-        ("Pink", "Pink"),
+        ("System", Lang.T("theme.system")),
+        ("Light", Lang.T("theme.light")),
+        ("Dark", Lang.T("theme.dark")),
+        ("Pink", Lang.T("theme.pink")),
     ];
 
     static readonly List<object> _applied = [];

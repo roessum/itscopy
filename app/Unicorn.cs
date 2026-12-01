@@ -103,7 +103,7 @@ class Unicorn : Canvas
         // Klik på enhjørningen = godbidder
         _me.Children.Insert(0, new Rectangle { Width = W - 16, Height = H - 10, Fill = Brushes.Transparent, Margin = new Thickness(10, 4, 0, 0) });
         _me.Cursor = Cursors.Hand;
-        _me.ToolTip = "Giv mig godbidder! 🦄";
+        _me.ToolTip = Lang.T("unicorn.feed_me");
         _me.MouseLeftButtonDown += (_, e) =>
         {
             _pressed = true;
@@ -137,7 +137,7 @@ class Unicorn : Canvas
             _mood = Mood.Jump;   // slipper: falder ned
             _left = 1.5;
             _jumpV = 0;
-            if (_jumpY > 20) Float("wiii!", B(0xD6, 0x33, 0x84), 11);
+            if (_jumpY > 20) Float(Lang.T("unicorn.wee"), B(0xD6, 0x33, 0x84), 11);
         };
         _me.LostMouseCapture += (_, _) =>
         {
@@ -510,7 +510,7 @@ class Unicorn : Canvas
         t.Scale.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
         t.Scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.4, 0, dur));
         t.Move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -12, dur));
-        Float(_rnd.Next(3) == 0 ? "nam!" : "nom", B(0xD6, 0x33, 0x84), 10);
+        Float(_rnd.Next(3) == 0 ? Lang.T("unicorn.yum") : Lang.T("unicorn.nom"), B(0xD6, 0x33, 0x84), 10);
     }
 
     void Celebrate()

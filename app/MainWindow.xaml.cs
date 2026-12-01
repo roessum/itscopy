@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         DataContext = this;
         OutputText.Text = OutputDir;
         Node.CheckedChanged += UpdateDownloadButton;
+        Node.CheckedChanged += ScheduleSearch;
         RestorePlacement();
         Closing += (_, _) => SavePlacement();
         Themes.Changed += UpdateUnicorn;
@@ -52,6 +53,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             Updater.Cleanup();
+            if (!_settings.GuideShown) ShowGuide();   // første gang: vis guiden
             AskAboutShortcut();
             AskAboutAutoUpdate();
             ApplyAutoUpdate();
@@ -131,14 +133,14 @@ public partial class MainWindow : Window
             return;
         }
         var answer = MessageBox.Show(this,
-            "Vil du have en genvej til itscopy på skrivebordet?\n\nDu kan altid lave eller fjerne den under Konto.",
-            "Genvej", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            Lang.T("main.ask_shortcut"),
+            Lang.T("main.shortcut"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         _settings.DesktopShortcut = answer == MessageBoxResult.Yes;
         _settings.Save();
         if (_settings.DesktopShortcut == true)
         {
             try { Shortcut.Create(); }
-            catch (Exception ex) { MessageBox.Show(this, "Kunne ikke lave genvejen: " + ex.Message, "Genvej"); }
+            catch (Exception ex) { MessageBox.Show(this, Lang.T("main.shortcut_failed", ex.Message), Lang.T("main.shortcut")); }
         }
     }
 
@@ -146,11 +148,14 @@ public partial class MainWindow : Window
     {
         if (_settings.AutoUpdate is not null) return;
         var answer = MessageBox.Show(this,
-            "Skal itscopy selv kigge efter nye versioner på GitHub?\n\n" +
-            "Ja: den kigger når programmet starter og hver 6. time, og spørger før den opdaterer.\n" +
-            "Nej: du kan selv tjekke under Konto → Opdateringer.\n\n" +
-            "Du kan altid ændre det under Konto.",
-            "Opdateringer", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            Lang.T("main.ask_autoupdate"),
+
+
+
+
+
+
+            Lang.T("main.updates"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         _settings.AutoUpdate = answer == MessageBoxResult.Yes;
         _settings.Save();
     }
@@ -180,7 +185,7 @@ public partial class MainWindow : Window
         _update = await Updater.CheckAsync(throwOnError: manual);
         if (_update is not null)
         {
-            UpdateText.Text = $"Opdatering fundet: version {_update.Version} (du har {Updater.Current}). Opdater nu?";
+            UpdateText.Text = Lang.T("main.update_found", _update.Version, Updater.Current);
             UpdateNowButton.IsEnabled = true;
             UpdateBar.Visibility = Visibility.Visible;
         }
@@ -195,20 +200,20 @@ public partial class MainWindow : Window
         if (_update is not { } update) return;
         if (_downloadCts is not null)
         {
-            MessageBox.Show(this, "Vent til hentningen er færdig, eller tryk Stop, før du opdaterer.", "Opdatering");
+            MessageBox.Show(this, Lang.T("main.wait_for_download"), Lang.T("main.update"));
             return;
         }
         UpdateBar.Visibility = Visibility.Visible;
         UpdateNowButton.IsEnabled = false;
         try
         {
-            var progress = new Progress<double>(p => UpdateText.Text = $"Henter version {update.Version}… {p:0}%");
+            var progress = new Progress<double>(p => UpdateText.Text = Lang.T("main.downloading_version", update.Version, p.ToString("0")));
             await Updater.ApplyAsync(update, progress);
             Application.Current.Shutdown();
         }
         catch (Exception ex)
         {
-            UpdateText.Text = "Opdateringen fejlede: " + ex.Message;
+            UpdateText.Text = Lang.T("main.update_failed", ex.Message);
             UpdateNowButton.IsEnabled = true;
         }
     }
@@ -230,16 +235,16 @@ public partial class MainWindow : Window
     {
         Roots.Clear();
         _visitedFolders.Clear();
-        SetStatus("Henter rum…");
+        SetStatus(Lang.T("main.loading_courses"));
         List<CourseInfo> courses;
         try { courses = await _client.GetCoursesAsync(); }
-        catch (Exception ex) { SetStatus("Kunne ikke hente rum: " + ex.Message); return; }
+        catch (Exception ex) { SetStatus(Lang.T("main.courses_failed", ex.Message)); return; }
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var nodes = new List<Node>();
         foreach (var c in courses)
         {
-            var title = c.Title.Length > 0 ? c.Title : $"Rum {c.Id}";
+            var title = c.Title.Length > 0 ? c.Title : Lang.T("main.course_n", c.Id);
             if (!names.Add(title)) title = $"{title} ({c.Id})";
             var n = new Node(NodeKind.Course, title, null) { Course = c, RelDir = Names.Safe(title), IsLoading = true };
             Roots.Add(n);
@@ -249,11 +254,11 @@ public partial class MainWindow : Window
         for (var i = 0; i < nodes.Count; i++)
         {
             var n = nodes[i];
-            SetStatus($"Indlæser {n.Title}…", i, nodes.Count);
+            SetStatus(Lang.T("main.loading_x", n.Title), i, nodes.Count);
             try
             {
                 var root = await _client.GetRootFolderIdAsync(n.Course!.Id);
-                if (root is null) n.Error = "Fandt ikke rummets ressource-mappe";
+                if (root is null) n.Error = Lang.T("main.no_root");
                 else await LoadFolderAsync(n, root);
             }
             catch (Exception ex) { n.Error = ex.Message; }
@@ -295,7 +300,7 @@ public partial class MainWindow : Window
     void SetSummary()
     {
         var items = AllItems().ToList();
-        SetStatus($"{items.Count} elementer i {Roots.Count} rum · {items.Count(i => i.IsDownloaded)} hentet · {items.Count(i => !i.IsDownloaded)} nye");
+        SetStatus(Lang.T("main.summary", items.Count, Roots.Count, items.Count(i => i.IsDownloaded), items.Count(i => !i.IsDownloaded)));
     }
 
     #endregion
@@ -311,13 +316,13 @@ public partial class MainWindow : Window
             Web.CoreWebView2.DownloadStarting += (_, e) =>
             {
                 e.Cancel = true;
-                Dispatcher.InvokeAsync(() => ShowInfo("", "Denne side vil starte en download. Brug \"Hent\" i stedet."));
+                Dispatcher.InvokeAsync(() => ShowInfo("", Lang.T("main.page_wants_download")));
             };
             _webReady = true;
         }
         catch (Exception ex)
         {
-            ShowInfo("", "Forhåndsvisning er ikke tilgængelig (WebView2): " + ex.Message);
+            ShowInfo("", Lang.T("main.no_preview", ex.Message));
         }
     }
 
@@ -332,12 +337,12 @@ public partial class MainWindow : Window
         if (n.Kind != NodeKind.Item)
         {
             var items = n.Items().ToList();
-            ShowInfo(n.Glyph, n.Error ?? $"{items.Count} elementer · {items.Count(i => i.IsDownloaded)} hentet\n\nSæt flueben for at vælge, eller tryk \"Hent\" for at hente hele {(n.Kind == NodeKind.Course ? "rummet" : "mappen")}.");
+            ShowInfo(n.Glyph, n.Error ?? Lang.T(n.Kind == NodeKind.Course ? "main.folder_info_course" : "main.folder_info", items.Count, items.Count(i => i.IsDownloaded)));
             return;
         }
         if (n.Element?.Url is null)
         {
-            ShowInfo("", "Elementet har ingen adresse.");
+            ShowInfo("", Lang.T("main.no_address"));
             return;
         }
 
@@ -346,7 +351,7 @@ public partial class MainWindow : Window
             var path = LocalPath(n) ?? CachedPath(n);
             if (path is null)
             {
-                ShowInfo(n.Glyph, "Henter forhåndsvisning…", progress: true);
+                ShowInfo(n.Glyph, Lang.T("main.loading_preview"), progress: true);
                 var r = await _client.ResolveAsync(n.Element.Url);
                 if (version != _previewVersion) return;
                 if (r.DownloadUrl is not null)
@@ -369,7 +374,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            if (version == _previewVersion) ShowInfo("", "Kunne ikke vise filen:\n" + ex.Message);
+            if (version == _previewVersion) ShowInfo("", Lang.T("main.cant_show", ex.Message));
         }
     }
 
@@ -381,19 +386,18 @@ public partial class MainWindow : Window
         PreviewTitle.Text = n.Title;
         PreviewSub.Text = n.Kind switch
         {
-            NodeKind.Item when n.IsDownloaded => "Hentet · " + n.LocalRel,
-            NodeKind.Item => "Ikke hentet endnu · " + n.RelDir,
+            NodeKind.Item when n.IsDownloaded => Lang.T("main.downloaded_at", n.LocalRel),
+            NodeKind.Item => Lang.T("main.not_downloaded_at", n.RelDir),
             _ => n.RelDir,
         };
         Actions.Visibility = Visibility.Visible;
         var isItem = n.Kind == NodeKind.Item;
         ItemDownloadButton.IsEnabled = !isItem || !n.IsDownloaded;
+        RedownloadButton.IsEnabled = n.Items().Any(i => i.IsDownloaded || i.Error is not null || CachedPath(i) is not null);
         OpenButton.Visibility = isItem ? Visibility.Visible : Visibility.Collapsed;
         OpenButton.IsEnabled = _shownPath is not null || LocalPath(n) is not null;
         ShowInFolderButton.IsEnabled = isItem ? LocalPath(n) is not null : Directory.Exists(Path.Combine(OutputDir, n.RelDir));
         BrowserButton.IsEnabled = n.Element?.Url is not null || n.Kind == NodeKind.Course;
-        ChatGptButton.IsEnabled = ClaudeButton.IsEnabled = FilesFor(n).Count > 0;
-        UpdateAiButtons();
     }
 
     async Task ShowFileAsync(string path)
@@ -402,7 +406,7 @@ public partial class MainWindow : Window
         var ext = Path.GetExtension(name);
         if (!_webReady)
         {
-            ShowInfo(_selected?.Glyph ?? "", "Tryk \"Åbn\" for at åbne filen.");
+            ShowInfo(_selected?.Glyph ?? "", Lang.T("main.press_open"));
             return;
         }
         if (WebExts.Contains(ext))
@@ -431,7 +435,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            ShowInfo(_selected?.Glyph ?? "", $"{Path.GetFileName(path)} kan ikke vises her.\nTryk \"Åbn\" for at åbne den i standardprogrammet.");
+            ShowInfo(_selected?.Glyph ?? "", Lang.T("main.cant_preview_type", Path.GetFileName(path)));
         }
     }
 
@@ -439,7 +443,7 @@ public partial class MainWindow : Window
     {
         if (!_webReady)
         {
-            ShowInfo("", "Dette er en side eller et link, ikke en fil.");
+            ShowInfo("", Lang.T("main.is_page"));
             return;
         }
         // Del login-cookies med forhåndsvisningen, så itslearning-sider vises som indlogget
@@ -479,7 +483,7 @@ public partial class MainWindow : Window
         var buf = new char[max];
         var n = reader.ReadBlock(buf, 0, max);
         var text = new string(buf, 0, n);
-        return reader.EndOfStream ? text : text + "\n\n… (afkortet)";
+        return reader.EndOfStream ? text : text + "\n\n… (" + Lang.T("main.truncated") + ")";
     }
 
     const string PageCss = """
@@ -499,7 +503,7 @@ public partial class MainWindow : Window
 
     static string ListingHtml(string name, List<(string Name, long Size)> entries)
     {
-        var sb = new StringBuilder($"<!doctype html><meta charset=utf-8>{PageCss}<h1>{WebUtility.HtmlEncode(name)} · {entries.Count} filer</h1><table>");
+        var sb = new StringBuilder($"<!doctype html><meta charset=utf-8>{PageCss}<h1>{WebUtility.HtmlEncode(name)} · {WebUtility.HtmlEncode(Lang.T("main.n_files", entries.Count))}</h1><table>");
         foreach (var (n, size) in entries)
             sb.Append($"<tr><td>{WebUtility.HtmlEncode(n)}</td><td class=size>{FormatSize(size)}</td></tr>");
         return sb.Append("</table>").ToString();
@@ -541,7 +545,7 @@ public partial class MainWindow : Window
         {
             InfoProgress.IsIndeterminate = false;
             InfoProgress.Value = 100.0 * done / total.Value;
-            InfoText.Text = $"Henter forhåndsvisning… {FormatSize(done)} af {FormatSize(total.Value)}";
+            InfoText.Text = Lang.T("main.loading_preview_progress", FormatSize(done), FormatSize(total.Value));
         }
     }
 
@@ -554,21 +558,21 @@ public partial class MainWindow : Window
         items = items.Where(i => !i.IsDownloaded && i.Element?.Url is not null).ToList();
         if (items.Count == 0)
         {
-            SetStatus("Intet nyt at hente.");
+            SetStatus(Lang.T("main.nothing_new"));
             return;
         }
 
         _downloadCts = new CancellationTokenSource();
         var ct = _downloadCts.Token;
         DownloadIcon.Text = "";
-        DownloadText.Text = "Stop";
+        DownloadText.Text = Lang.T("main.stop");
         int files = 0, pages = 0, failed = 0;
         try
         {
             for (var i = 0; i < items.Count && !ct.IsCancellationRequested; i++)
             {
                 var n = items[i];
-                SetStatus($"Henter {i + 1} af {items.Count}: {n.Title}", i, items.Count);
+                SetStatus(Lang.T("main.downloading_n", i + 1, items.Count, n.Title), i, items.Count);
                 try
                 {
                     var (path, kind) = await SaveItemAsync(n, ct);
@@ -596,8 +600,8 @@ public partial class MainWindow : Window
             DownloadIcon.Text = "";
             UpdateDownloadButton();
         }
-        var stopped = ct.IsCancellationRequested ? "Stoppet. " : "";
-        SetStatus($"{stopped}Hentet {files} filer og {pages} sider/links{(failed > 0 ? $", {failed} fejl (se de røde punkter)" : "")}.");
+        var stopped = ct.IsCancellationRequested ? Lang.T("main.stopped") + " " : "";
+        SetStatus(stopped + Lang.T("main.download_done", files, pages) + (failed > 0 ? " " + Lang.T("main.download_failed_n", failed) : ""));
     }
 
     async Task<(string Path, string Kind)> SaveItemAsync(Node n, CancellationToken ct)
@@ -643,7 +647,7 @@ public partial class MainWindow : Window
     {
         if (_downloadCts is not null) return;
         var count = AllItems().Count(i => i.IsChecked == true && !i.IsDownloaded);
-        DownloadText.Text = count > 0 ? $"Hent valgte ({count})" : "Hent valgte";
+        DownloadText.Text = count > 0 ? Lang.T("main.download_selected_n", count) : Lang.T("main.hent_valgte");
     }
 
     #endregion
@@ -660,7 +664,7 @@ public partial class MainWindow : Window
         var items = AllItems().Where(i => i.IsChecked == true).ToList();
         if (items.Count == 0)
         {
-            SetStatus("Sæt flueben ved det du vil hente, eller tryk \"Vælg alt nyt\".");
+            SetStatus(Lang.T("main.check_something"));
             return;
         }
         await DownloadItemsAsync(items);
@@ -702,64 +706,6 @@ public partial class MainWindow : Window
         else if (Directory.Exists(Path.Combine(OutputDir, _selected.RelDir))) Process.Start("explorer.exe", $"\"{Path.Combine(OutputDir, _selected.RelDir)}\"");
     }
 
-    #region Send til ChatGPT / Claude
-
-    const int MaxAiFiles = 10;
-
-    /// <summary>Knapperne vises kun for de tjenester man har tilføjet under Konto.</summary>
-    internal void UpdateAiButtons()
-    {
-        ChatGptButton.Visibility = _settings.ChatGpt ? Visibility.Visible : Visibility.Collapsed;
-        ClaudeButton.Visibility = _settings.Claude ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    // Filer der ligger på computeren for et element eller en mappe (hentede filer, eller den viste forhåndsvisning)
-    List<string> FilesFor(Node n)
-    {
-        IEnumerable<string?> paths = n.Kind == NodeKind.Item
-            ? [LocalPath(n) ?? (n == _selected ? _shownPath : null) ?? CachedPath(n)]
-            : n.Items().Select(LocalPath);
-        return paths.OfType<string>()
-                    .Where(p => File.Exists(p) && !p.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-    }
-
-    // Der findes ikke et "log ind med ChatGPT/Claude" som andre programmer kan bruge, så i stedet
-    // lægges filerne i udklipsholderen og chatten åbnes; man sætter dem ind med Ctrl+V.
-    void SendToAi_Click(object sender, RoutedEventArgs e)
-    {
-        if (_selected is null || (sender as FrameworkElement)?.Tag is not string target) return;
-        var files = FilesFor(_selected);
-        if (files.Count == 0)
-        {
-            SetStatus("Hent filerne først (eller klik på en fil, så den vises), før de kan sendes.");
-            return;
-        }
-        var name = target == "claude" ? "Claude" : "ChatGPT";
-        var url = target == "claude" ? "https://claude.ai/new" : "https://chatgpt.com/";
-        var skipped = Math.Max(0, files.Count - MaxAiFiles);
-        files = files.Take(MaxAiFiles).ToList();
-
-        var list = new System.Collections.Specialized.StringCollection();
-        list.AddRange(files.ToArray());
-        try { Clipboard.SetFileDropList(list); }
-        catch (Exception ex)
-        {
-            SetStatus("Kunne ikke kopiere filerne: " + ex.Message);
-            return;
-        }
-        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-
-        var what = files.Count == 1 ? $"\"{Path.GetFileName(files[0])}\" er kopieret" : $"{files.Count} filer er kopieret";
-        var more = skipped > 0 ? $" ({skipped} mere er sprunget over, højst {MaxAiFiles} ad gangen)" : "";
-        SetStatus($"{what}{more}. Tryk Ctrl+V i {name} for at sætte dem ind.");
-        MessageBox.Show(this, $"{what}{more}.\n\n{name} åbner nu i din browser. Log ind med din egen konto, klik i beskedfeltet og tryk Ctrl+V for at sætte {(files.Count == 1 ? "filen" : "filerne")} ind.\n\nHusk: det du sender, bliver delt med {name}.",
-            $"Send til {name}", MessageBoxButton.OK, MessageBoxImage.Information);
-    }
-
-    #endregion
-
     void OpenInBrowser_Click(object sender, RoutedEventArgs e)
     {
         var url = _selected?.Element?.Url
@@ -776,7 +722,7 @@ public partial class MainWindow : Window
     void ChangeOutput_Click(object sender, RoutedEventArgs e)
     {
         if (_downloadCts is not null) return;
-        var dlg = new OpenFolderDialog { Title = "Vælg backup-mappe", InitialDirectory = OutputDir };
+        var dlg = new OpenFolderDialog { Title = Lang.T("main.choose_backup_folder"), InitialDirectory = OutputDir };
         if (dlg.ShowDialog(this) != true) return;
         _settings.OutputDir = dlg.FolderName;
         _settings.Save();
@@ -797,8 +743,109 @@ public partial class MainWindow : Window
     void ApplySearch()
     {
         var text = SearchBox.Text.Trim();
-        foreach (var r in Roots) r.ApplyFilter(text);
+        var onlyChecked = OnlyCheckedBox.IsChecked == true;
+        foreach (var r in Roots) r.ApplyFilter(text, onlyChecked);
     }
+
+    void OnlyChecked_Changed(object sender, RoutedEventArgs e)
+    {
+        ApplySearch();
+        if (OnlyCheckedBox.IsChecked == true && !AllItems().Any(i => i.IsChecked == true))
+            SetStatus(Lang.T("main.check_folders_to_search"));
+    }
+
+    // Fluebenene ændrer sig mange gange på én gang; søg igen lidt efter
+    System.Windows.Threading.DispatcherTimer? _searchTimer;
+    void ScheduleSearch()
+    {
+        if (OnlyCheckedBox.IsChecked != true) return;
+        _searchTimer ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(150), System.Windows.Threading.DispatcherPriority.Background,
+            (_, _) => { _searchTimer!.Stop(); ApplySearch(); }, Dispatcher);
+        _searchTimer.Stop();
+        _searchTimer.Start();
+    }
+
+    #region Hent igen
+
+    // Højreklik vælger det punkt man klikker på, så menuen handler om det
+    void Tree_RightClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var d = e.OriginalSource as DependencyObject;
+        while (d is not null and not System.Windows.Controls.TreeViewItem)
+            d = d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                ? System.Windows.Media.VisualTreeHelper.GetParent(d)
+                : LogicalTreeHelper.GetParent(d);
+        if (d is System.Windows.Controls.TreeViewItem item)
+        {
+            item.IsSelected = true;
+            item.Focus();
+        }
+    }
+
+    async void Redownload_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected is not { } n || _downloadCts is not null) return;
+        var items = n.Items().Where(i => i.Element?.Url is not null).ToList();
+        if (items.Count == 0) return;
+        if (items.Count > 1 && MessageBox.Show(this,
+                Lang.T("main.redownload_confirm", items.Count, n.Title),
+                Lang.T("main.hent_igen"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+
+        // Forhåndsvisningen kan holde filen åben
+        if (_webReady) Web.CoreWebView2.Navigate("about:blank");
+        _shownPath = null;
+
+        var ready = new List<Node>();
+        foreach (var i in items)
+        {
+            if (ForgetLocal(i)) ready.Add(i);
+            else i.Error = Lang.T("main.cant_delete");
+        }
+        await DownloadItemsAsync(ready);
+        if (_selected == n) Tree_SelectedItemChanged(Tree, new RoutedPropertyChangedEventArgs<object>(null!, n));
+    }
+
+    /// <summary>Sletter den lokale kopi (og forhåndsvisningen) og glemmer at den er hentet.</summary>
+    bool ForgetLocal(Node i)
+    {
+        try
+        {
+            if (i.LocalRel is { } rel)
+            {
+                var path = Path.Combine(OutputDir, rel);
+                if (File.Exists(path)) File.Delete(path);
+                var html = Path.ChangeExtension(path, ".html");
+                if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase) && File.Exists(html)) File.Delete(html);
+                _manifest.Remove(i.Key);
+            }
+            if (_cache.Remove(i.Key, out var cached) && File.Exists(cached)) File.Delete(cached);
+            i.Error = null;
+            i.LocalRel = null;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    #endregion
+
+    #region Guide
+
+    void Help_Click(object sender, RoutedEventArgs e) => ShowGuide();
+
+    void ShowGuide()
+    {
+        new HelpWindow(_client.BaseUrl) { Owner = this }.ShowDialog();
+        if (!_settings.GuideShown)
+        {
+            _settings.GuideShown = true;
+            _settings.Save();
+        }
+    }
+
+    #endregion
 
     #endregion
 

@@ -53,12 +53,12 @@ static class Updater
     /// <summary>Henter den nye exe, bytter den ud med den kørende og starter den nye.</summary>
     public static async Task ApplyAsync(UpdateInfo info, IProgress<double>? progress = null)
     {
-        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Kan ikke finde programfilen.");
+        var exe = Environment.ProcessPath ?? throw new InvalidOperationException(Lang.T("common.no_exe"));
         var tmp = exe + ".new";
         try { File.WriteAllBytes(tmp, []); }
         catch (UnauthorizedAccessException)
         {
-            throw new InvalidOperationException($"Har ikke lov til at skrive i {Path.GetDirectoryName(exe)}. Flyt itscopy til fx Skrivebord eller Dokumenter.");
+            throw new InvalidOperationException(Lang.T("updater.no_write", Path.GetDirectoryName(exe)));
         }
         using (var http = NewHttp())
         using (var resp = await http.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead))
@@ -89,7 +89,7 @@ static class Updater
         catch (UnauthorizedAccessException)
         {
             if (File.Exists(tmp)) File.Delete(tmp);
-            throw new InvalidOperationException($"Har ikke lov til at skrive i {Path.GetDirectoryName(exe)}. Flyt itscopy til fx Skrivebord eller Dokumenter.");
+            throw new InvalidOperationException(Lang.T("updater.no_write", Path.GetDirectoryName(exe)));
         }
         Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
     }

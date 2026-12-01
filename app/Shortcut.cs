@@ -12,7 +12,7 @@ static class Shortcut
 
     public static void Create()
     {
-        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Kan ikke finde programfilen.");
+        var exe = Environment.ProcessPath ?? throw new InvalidOperationException(Lang.T("common.no_exe"));
         var type = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("WScript.Shell findes ikke.");
         var shell = Activator.CreateInstance(type)!;
         var link = type.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, [DesktopPath])!;
@@ -21,7 +21,7 @@ static class Shortcut
         Set("TargetPath", exe);
         Set("WorkingDirectory", Path.GetDirectoryName(exe)!);
         Set("IconLocation", exe + ",0");
-        Set("Description", "Se og hent dine filer fra itslearning");
+        Set("Description", Lang.T("login.se_og_hent_dine_filer_fra_itsl"));
         lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
         RefreshIcons();
     }

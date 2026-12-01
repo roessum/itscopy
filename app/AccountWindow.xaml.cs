@@ -9,6 +9,7 @@ namespace ItsCopy;
 
 public record Location(string Label, string Path, string Note);
 public record InfoRow(string Key, string Value, FontWeight Weight, Thickness Indent);
+public record NavItem(string Glyph, string Name, UIElement Panel);
 
 public partial class AccountWindow : Window
 {
@@ -23,25 +24,35 @@ public partial class AccountWindow : Window
         _client = client;
         _settings = settings;
         _main = main;
-        VersionText.Text = $"Du har version {Updater.Current}. Nye versioner hentes fra GitHub og lægges samme sted som programmet: {Environment.ProcessPath}";
+        VersionText.Text = Lang.T("account.version_info", Updater.Current, Environment.ProcessPath);
         AutoUpdateBox.IsChecked = main.AutoUpdate;
         RefreshShortcut();
         UnicornBox.IsChecked = settings.Unicorn;
-        ChatGptBox.IsChecked = settings.ChatGpt;
-        ClaudeBox.IsChecked = settings.Claude;
         ThemeList.ItemsSource = Themes.All.Select(t => new { t.Key, t.Name, IsSelected = t.Key == (settings.Theme ?? "System") }).ToList();
         if (main.FoundUpdate is { } found) ShowFound(found);
         UserText.Text = $"{client.User} · {client.BaseUrl}";
         Locations.ItemsSource = new[]
         {
-            new Location("Gemt login", CredStore.FilePath, File.Exists(CredStore.FilePath)
-                ? "Krypteret med Windows DPAPI. Kan kun læses af din Windows-bruger på denne computer."
-                : "Intet login gemt."),
-            new Location("Indstillinger", Path.Combine(AppDirs.Roaming, "settings.json"), "Skole og backup-mappe."),
-            new Location("Backup", _settings.EffectiveOutputDir, "Dine hentede filer, manifest og _logs\\hentet.csv."),
-            new Location("Forhåndsvisning", Path.Combine(AppDirs.Local, "cache"), "Midlertidige filer fra forhåndsvisningen. Kan trygt slettes."),
-            new Location("Program", Environment.ProcessPath ?? "", $"Version {Updater.Current}."),
+            new Location(Lang.T("account.loc_login"), CredStore.FilePath, File.Exists(CredStore.FilePath)
+                ? Lang.T("account.loc_login_note")
+                : Lang.T("account.loc_login_none")),
+            new Location(Lang.T("account.loc_settings"), Path.Combine(AppDirs.Roaming, "settings.json"), Lang.T("account.loc_settings_note")),
+            new Location(Lang.T("account.loc_backup"), _settings.EffectiveOutputDir, Lang.T("account.loc_backup_note")),
+            new Location(Lang.T("account.loc_cache"), Path.Combine(AppDirs.Local, "cache"), Lang.T("account.loc_cache_note")),
+            new Location(Lang.T("account.loc_program"), Environment.ProcessPath ?? "", Lang.T("account.loc_program_note", Updater.Current)),
         };
+        SideVersion.Text = $"itscopy {Updater.Current}";
+        PasswordHelpText.Text = Lang.T("password_help");
+        NavList.ItemsSource = new[]
+        {
+            new NavItem("", Lang.T("account.profil"), ProfilePanel),
+            new NavItem("", Lang.T("account.login_og_kodeord"), LoginPanel),
+            new NavItem("", Lang.T("account.udseende"), LookPanel),
+            new NavItem("", Lang.T("account.opdateringer"), UpdatePanel),
+            new NavItem("", Lang.T("account.filer_og_genvej"), FilesPanel),
+        };
+        NavList.SelectedIndex = 0;
+        FillLanguages();
         Loaded += async (_, _) => await LoadProfileAsync();
     }
 
@@ -51,7 +62,7 @@ public partial class AccountWindow : Window
         if (sources.Count == 0)
         {
             NameText.Text = _client.User ?? "";
-            InfoStatus.Text = "itslearning svarede ikke med nogen profiloplysninger.";
+            InfoStatus.Text = Lang.T("account.no_profile");
             return;
         }
 
@@ -101,7 +112,7 @@ var firstLast = $"{first} {last}".Trim();
                 foreach (var kv in obj) Flatten(kv.Value, kv.Key, key == "" ? depth : depth + 1);
                 break;
             case JsonArray arr:
-                if (arr.Count == 0) { _rows.Add(new InfoRow(key, "(tom)", FontWeights.Normal, indent)); break; }
+                if (arr.Count == 0) { _rows.Add(new InfoRow(key, Lang.T("account.empty"), FontWeights.Normal, indent)); break; }
                 for (var i = 0; i < arr.Count && i < 200; i++) Flatten(arr[i], $"{key}[{i}]", depth + 1);
                 break;
             case null:
@@ -118,17 +129,17 @@ var firstLast = $"{first} {last}".Trim();
         var pw = NewPassword.Password;
         if (pw.Length == 0 || _client.User is null) return;
         SavePasswordButton.IsEnabled = false;
-        ShowPasswordStatus("Tester…", false);
+        ShowPasswordStatus(Lang.T("account.testing"), false);
         try
         {
             await new ItslClient(_client.BaseUrl).LoginAsync(_client.User, pw);
             CredStore.Save(_client.User, pw);
             NewPassword.Clear();
-            ShowPasswordStatus("Det nye kodeord virker og er gemt. Den planlagte hentning bruger det også.", false);
+            ShowPasswordStatus(Lang.T("account.password_saved"), false);
         }
         catch (Exception ex)
         {
-            ShowPasswordStatus("Kodeordet blev ikke gemt: " + ex.Message, true);
+            ShowPasswordStatus(Lang.T("account.password_not_saved", ex.Message), true);
         }
         finally
         {
@@ -146,8 +157,8 @@ var firstLast = $"{first} {last}".Trim();
     void RefreshShortcut()
     {
         var exists = Shortcut.Exists;
-        ShortcutText.Text = exists ? "Der ligger en genvej til itscopy på skrivebordet." : "Der er ingen genvej på skrivebordet.";
-        ShortcutButton.Content = exists ? "Fjern genvej" : "Lav genvej";
+        ShortcutText.Text = exists ? Lang.T("account.shortcut_exists") : Lang.T("account.shortcut_none");
+        ShortcutButton.Content = exists ? Lang.T("account.remove_shortcut") : Lang.T("account.make_shortcut");
     }
 
     void Shortcut_Click(object sender, RoutedEventArgs e)
@@ -161,18 +172,9 @@ var firstLast = $"{first} {last}".Trim();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Kunne ikke ændre genvejen: " + ex.Message, "Genvej");
+            MessageBox.Show(this, Lang.T("account.shortcut_failed", ex.Message), Lang.T("main.shortcut"));
         }
         RefreshShortcut();
-    }
-
-    void Ai_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded) return;
-        _settings.ChatGpt = ChatGptBox.IsChecked == true;
-        _settings.Claude = ClaudeBox.IsChecked == true;
-        _settings.Save();
-        _main.UpdateAiButtons();
     }
 
     void Unicorn_Changed(object sender, RoutedEventArgs e)
@@ -200,19 +202,19 @@ var firstLast = $"{first} {last}".Trim();
     async void CheckNow_Click(object sender, RoutedEventArgs e)
     {
         CheckNowButton.IsEnabled = false;
-        ShowUpdateStatus("Kigger på GitHub…", false);
+        ShowUpdateStatus(Lang.T("account.checking"), false);
         try
         {
             if (await _main.CheckForUpdateAsync(manual: true) is { } found) ShowFound(found);
             else
             {
                 InstallButton.Visibility = Visibility.Collapsed;
-                ShowUpdateStatus($"Du har den nyeste version ({Updater.Current}).", false);
+                ShowUpdateStatus(Lang.T("account.up_to_date", Updater.Current), false);
             }
         }
         catch (Exception ex)
         {
-            ShowUpdateStatus("Kunne ikke kigge efter opdateringer: " + ex.Message, true);
+            ShowUpdateStatus(Lang.T("account.check_failed", ex.Message), true);
         }
         finally
         {
@@ -222,9 +224,9 @@ var firstLast = $"{first} {last}".Trim();
 
     void ShowFound(UpdateInfo found)
     {
-        InstallButton.Content = $"Opdater til {found.Version}";
+        InstallButton.Content = Lang.T("account.update_to", found.Version);
         InstallButton.Visibility = Visibility.Visible;
-        ShowUpdateStatus($"Version {found.Version} er klar på GitHub (du har {Updater.Current}).", false);
+        ShowUpdateStatus(Lang.T("account.update_ready", found.Version, Updater.Current), false);
     }
 
     async void Install_Click(object sender, RoutedEventArgs e)
@@ -240,13 +242,72 @@ var firstLast = $"{first} {last}".Trim();
         UpdateStatus.Visibility = Visibility.Visible;
     }
 
+    #region Sprog
+
+    bool _fillingLanguages;
+
+    void FillLanguages()
+    {
+        _fillingLanguages = true;
+        var list = Lang.Available();
+        LanguageBox.ItemsSource = list;
+        LanguageBox.SelectedItem = list.FirstOrDefault(l => l.Code.Equals(Lang.Code, StringComparison.OrdinalIgnoreCase));
+        _fillingLanguages = false;
+    }
+
+    void Language_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_fillingLanguages || LanguageBox.SelectedItem is not LangInfo l || l.Code == Lang.Code) return;
+        _settings.Language = l.Code;
+        _settings.Save();
+        Lang.Load(l.Code);
+        RestartRow.Visibility = Visibility.Visible;   // tekster sat fra koden skifter først ved genstart
+    }
+
+    async void GetLanguages_Click(object sender, RoutedEventArgs e)
+    {
+        GetLanguagesButton.IsEnabled = false;
+        try
+        {
+            var n = await Lang.DownloadFromGitHubAsync();
+            FillLanguages();
+            MessageBox.Show(this, Lang.T("account.languages_downloaded", n), Lang.T("account.language"));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, Lang.T("account.languages_failed", ex.Message), Lang.T("account.language"));
+        }
+        finally
+        {
+            GetLanguagesButton.IsEnabled = true;
+        }
+    }
+
+    void Restart_Click(object sender, RoutedEventArgs e)
+    {
+        if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+        Application.Current.Shutdown();
+    }
+
+    #endregion
+
+    // Menuen i siden viser én side ad gangen
+    void Nav_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (NavList.SelectedItem is not NavItem selected) return;
+        foreach (NavItem item in NavList.Items)
+            item.Panel.Visibility = item == selected ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void Forgot_Click(object sender, RoutedEventArgs e) => ForgotPasswordWindow.Open(this, _client.BaseUrl);
+
     void OpenItsl_Click(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo(_client.BaseUrl) { UseShellExecute = true });
 
     void Logout_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "Log ud og slet det gemte login fra denne computer?\nDine hentede filer bliver liggende.",
-                "Log ud", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(this, Lang.T("account.logout_confirm"),
+                Lang.T("account.log_ud"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         CredStore.Delete();
         if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
         Application.Current.Shutdown();
@@ -260,7 +321,7 @@ var firstLast = $"{first} {last}".Trim();
         {
             var dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
             if (dir is not null && Directory.Exists(dir)) Process.Start("explorer.exe", $"\"{dir}\"");
-            else MessageBox.Show(this, "Findes ikke endnu.", "itscopy");
+            else MessageBox.Show(this, Lang.T("account.not_yet"), "itscopy");
         }
     }
 

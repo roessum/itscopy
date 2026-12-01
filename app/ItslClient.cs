@@ -42,6 +42,41 @@ class ItslClient
     public CookieContainer Cookies { get; } = new();
     public string? User => _user;
 
+    /// <summary>"ek" -> https://ek.itslearning.com</summary>
+    public static string ResolveBaseUrl(string site)
+    {
+        site = site.Trim();
+        return site.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? site.TrimEnd('/')
+             : site.Contains('.') ? "https://" + site
+             : $"https://{site}.itslearning.com";
+    }
+
+    /// <summary>itslearnings formular til at få et nyt kodeord tilsendt på mail (LanguageId 9 = dansk).</summary>
+    public static string ForgottenPasswordUrl(string baseUrl) => baseUrl.TrimEnd('/') + "/ForgottenPassword?LanguageId=9";
+
+    /// <summary>
+    /// Beder itslearning sende en "glemt kodeord"-mail, som formularen på /ForgottenPassword gør.
+    /// Returnerer HTTP-statuskoden; itslearning siger normalt ikke om e-mailen findes.
+    /// </summary>
+    public static async Task<int> RequestPasswordResetAsync(string baseUrl, string email)
+    {
+        baseUrl = baseUrl.TrimEnd('/');
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        http.DefaultRequestHeaders.UserAgent.TryParseAdd(UserAgent);
+        using var req = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/restapi/forgottenpassword/api/email")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { email }), System.Text.Encoding.UTF8, "application/json"),
+        };
+        req.Headers.Accept.ParseAdd("*/*");
+        req.Headers.Referrer = new Uri(ForgottenPasswordUrl(baseUrl));
+        req.Headers.Add("Origin", baseUrl);
+        using var resp = await http.SendAsync(req);
+        return (int)resp.StatusCode;
+    }
+
+    /// <summary>Forklaring om Microsoft-login vs. itslearning-kodeord (i det valgte sprog).</summary>
+    public static string PasswordHelp => Lang.T("password_help");
+
     /// <summary>Alt itslearning vil fortælle om den indloggede bruger: (kilde, JSON) for hvert endpoint der svarer.</summary>
     public async Task<List<(string Source, JsonNode Data)>> GetProfileAsync()
     {
@@ -74,10 +109,7 @@ class ItslClient
 
     public ItslClient(string site)
     {
-        site = site.Trim();
-        BaseUrl = site.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? site.TrimEnd('/')
-                : site.Contains('.') ? "https://" + site
-                : $"https://{site}.itslearning.com";
+        BaseUrl = ResolveBaseUrl(site);
         var handler = new HttpClientHandler
         {
             CookieContainer = Cookies,
@@ -112,7 +144,7 @@ class ItslClient
         req.Headers.Referrer = new Uri(BaseUrl + "/");
         using var resp = await _http.SendAsync(req);
 
-        if (!await IsLoggedInAsync()) throw new InvalidOperationException("Login fejlede. Tjek brugernavn og kodeord.");
+        if (!await IsLoggedInAsync()) throw new InvalidOperationException(Lang.T("client.login_failed"));
     }
 
     async Task<bool> IsLoggedInAsync()
@@ -170,7 +202,7 @@ class ItslClient
             if (status is 429 or >= 500 && attempt < 4) { await Task.Delay(3000 * attempt); continue; }
             // Ikke-JSON svar = sessionen er udløbet; log ind igen én gang
             if (attempt == 1 && _user is not null) { await LoginAsync(_user, _password!); continue; }
-            throw new InvalidOperationException($"Uventet svar ({status}) fra {path}");
+            throw new InvalidOperationException(Lang.T("client.unexpected", status, path));
         }
     }
 

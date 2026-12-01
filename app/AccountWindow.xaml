@@ -1,166 +1,265 @@
 <Window x:Class="ItsCopy.AccountWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="itscopy - konto" Width="760" Height="760" MinWidth="560" MinHeight="420"
+        xmlns:l="clr-namespace:ItsCopy"
+        Title="{l:T account.itscopy_konto_og_indstillinger}" Width="860" Height="620" MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterOwner">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="28,24,28,24">
+    <Window.Resources>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+        </Style>
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style x:Key="PageIntro" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.7"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,18"/>
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+    </Window.Resources>
 
-            <!-- Profil -->
-            <DockPanel Margin="0,0,0,20">
-                <Border DockPanel.Dock="Left" Width="72" Height="72" CornerRadius="36" Margin="0,0,18,0" ClipToBounds="True"
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Menu i siden -->
+        <DockPanel Grid.Column="0" Margin="16,20,8,16">
+            <StackPanel DockPanel.Dock="Top" Margin="8,0,0,18">
+                <Border Width="56" Height="56" CornerRadius="28" HorizontalAlignment="Left" Margin="0,0,0,10" ClipToBounds="True"
                         Background="{DynamicResource ControlFillColorSecondaryBrush}">
                     <Grid>
-                        <TextBlock x:Name="AvatarGlyph" Text="&#xE77B;" FontFamily="{StaticResource IconFont}" FontSize="32"
+                        <TextBlock x:Name="AvatarGlyph" Text="&#xE77B;" FontFamily="{StaticResource IconFont}" FontSize="26"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6"/>
                         <Ellipse x:Name="Avatar" Visibility="Collapsed"/>
                     </Grid>
                 </Border>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="NameText" FontSize="24" FontWeight="SemiBold" Text="Henter profil…"/>
-                    <TextBlock x:Name="UserText" Opacity="0.7" Margin="0,2,0,0"/>
-                </StackPanel>
-            </DockPanel>
+                <TextBlock x:Name="NameText" FontSize="16" FontWeight="SemiBold" Text="{l:T account.henter_profil}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="UserText" Opacity="0.65" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+            <TextBlock x:Name="SideVersion" DockPanel.Dock="Bottom" Opacity="0.5" FontSize="12" Margin="8,8,0,0"/>
+            <ListBox x:Name="NavList" SelectionChanged="Nav_SelectionChanged" BorderThickness="0" Background="Transparent">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Margin="2,4">
+                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
 
-            <!-- Adgangskode -->
-            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                <StackPanel>
-                    <TextBlock Text="Adgangskode" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                    <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,12"
-                               Text="Har du skiftet kodeord på itslearning, så skriv det nye her. Det bliver testet og gemt krypteret, så kun din Windows-bruger kan læse det. Selve kodeordet på itslearning skiftes på itslearnings hjemmeside."/>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" x:Name="SavePasswordButton" Content="Test og gem" Margin="8,0,0,0" MinWidth="110"
-                                Style="{DynamicResource AccentButtonStyle}" Click="SavePassword_Click"/>
-                        <PasswordBox x:Name="NewPassword"/>
-                    </DockPanel>
-                    <TextBlock x:Name="PasswordStatus" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
-                    <WrapPanel Margin="0,12,0,0">
-                        <Button Content="Åbn itslearning" Click="OpenItsl_Click" Margin="0,0,8,0"/>
-                        <Button Content="Log ud og glem login" Click="Logout_Click"/>
-                    </WrapPanel>
+        <!-- Indhold -->
+        <Grid Grid.Column="1">
+
+            <!-- Profil -->
+            <ScrollViewer x:Name="ProfilePanel" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="20,24,28,24">
+                    <TextBlock Text="{l:T account.profil}" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{l:T account.det_itslearning_oplyser_om_dig}" Style="{StaticResource PageIntro}"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" Content="{l:T account.kopi_r_alt}" Click="CopyAll_Click"/>
+                                <TextBlock Text="{l:T account.alle_oplysninger}" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock x:Name="InfoStatus" Opacity="0.7" Text="{l:T account.henter}"/>
+                            <ItemsControl x:Name="InfoList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="230"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Key}" Opacity="0.7" TextTrimming="CharacterEllipsis" ToolTip="{Binding Key}"
+                                                       FontWeight="{Binding Weight}" Margin="{Binding Indent}"/>
+                                            <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                                                     Background="Transparent" Padding="0" MinHeight="0" TextWrapping="Wrap"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
+            </ScrollViewer>
+
+            <!-- Login og kodeord -->
+            <ScrollViewer x:Name="LoginPanel" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Margin="20,24,28,24">
+                    <TextBlock Text="{l:T account.login_og_kodeord}" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{l:T account.itscopy_logger_ind_med_dit_its}" Style="{StaticResource PageIntro}"/>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T account.har_du_faaet_nyt_kodeord}" Style="{StaticResource CardTitle}"/>
+                            <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,12"
+                                       Text="{l:T account.skriv_det_nye_her_det_bliver_t}"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" x:Name="SavePasswordButton" Content="{l:T account.test_og_gem}" Margin="8,0,0,0" MinWidth="110"
+                                        Style="{DynamicResource AccentButtonStyle}" Click="SavePassword_Click"/>
+                                <PasswordBox x:Name="NewPassword"/>
+                            </DockPanel>
+                            <TextBlock x:Name="PasswordStatus" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T account.kender_du_ikke_dit_kodeord}" Style="{StaticResource CardTitle}"/>
+                            <TextBlock x:Name="PasswordHelpText" TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,12"/>
+                            <WrapPanel>
+                                <Button Click="Forgot_Click" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE715;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{l:T account.glemt_kodeord_faa_et_nyt_paa_m}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Content="{l:T account.aabn_itslearning}" Click="OpenItsl_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="{l:T account.log_ud_og_glem_login}" Click="Logout_Click" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            <StackPanel>
+                                <TextBlock Text="{l:T account.log_ud}" Style="{StaticResource CardTitle}"/>
+                                <TextBlock TextWrapping="Wrap" Opacity="0.75" Text="{l:T account.sletter_det_gemte_login_fra_de}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
 
             <!-- Udseende -->
-            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                <StackPanel>
-                    <TextBlock Text="Tema" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                    <ItemsControl x:Name="ThemeList">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <RadioButton GroupName="Theme" Content="{Binding Name}" Tag="{Binding Key}" IsChecked="{Binding IsSelected, Mode=OneTime}"
-                                             Checked="Theme_Checked" Margin="0,0,20,4" MinWidth="0"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <CheckBox x:Name="UnicornBox" Content="🦄 Vis enhjørning i pink tema" Margin="0,10,0,0"
-                              Checked="Unicorn_Changed" Unchecked="Unicorn_Changed"/>
+            <ScrollViewer x:Name="LookPanel" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Margin="20,24,28,24">
+                    <TextBlock Text="{l:T account.udseende}" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{l:T account.vaelg_hvordan_itscopy_skal_se}" Style="{StaticResource PageIntro}"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T account.language}" Style="{StaticResource CardTitle}"/>
+                            <TextBlock Text="{l:T account.language_intro}" TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,10"/>
+                            <DockPanel>
+                                <Button x:Name="GetLanguagesButton" DockPanel.Dock="Right" Content="{l:T account.get_languages}"
+                                        Click="GetLanguages_Click" Margin="8,0,0,0"/>
+                                <ComboBox x:Name="LanguageBox" DisplayMemberPath="Name" SelectionChanged="Language_Changed" MinWidth="200"
+                                          HorizontalAlignment="Left"/>
+                            </DockPanel>
+                            <DockPanel x:Name="RestartRow" Margin="0,10,0,0" Visibility="Collapsed">
+                                <Button DockPanel.Dock="Right" Content="{l:T account.restart}" Click="Restart_Click" Margin="8,0,0,0"
+                                        Style="{DynamicResource AccentButtonStyle}"/>
+                                <TextBlock x:Name="LanguageStatus" Text="{l:T account.restart_note}" TextWrapping="Wrap" Opacity="0.75" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T account.tema}" Style="{StaticResource CardTitle}" Margin="0,0,0,10"/>
+                            <ItemsControl x:Name="ThemeList">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <RadioButton GroupName="Theme" Content="{Binding Name}" Tag="{Binding Key}" IsChecked="{Binding IsSelected, Mode=OneTime}"
+                                                     Checked="Theme_Checked" Margin="0,0,20,4" MinWidth="0"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T account.enhjoerning}" Style="{StaticResource CardTitle}"/>
+                            <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,10"
+                                       Text="{l:T account.i_det_pinke_tema_gaar_der_en_e}"/>
+                            <CheckBox x:Name="UnicornBox" Content="{l:T account.vis_enhjoerning_i_pink_tema}"
+                                      Checked="Unicorn_Changed" Unchecked="Unicorn_Changed"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
-
-            <!-- ChatGPT og Claude -->
-            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                <StackPanel>
-                    <TextBlock Text="ChatGPT og Claude" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                    <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,12"
-                               Text="Tilføj dem du bruger, så får du en knap ved dine filer. Den kopierer filen (eller de hentede filer i en mappe) og åbner chatten i din browser, hvor du sætter dem ind med Ctrl+V og bruger din egen konto. itscopy logger ikke ind og ser ikke dine samtaler. Det du sender, bliver delt med tjenesten."/>
-                    <CheckBox x:Name="ChatGptBox" Content="Tilføj ChatGPT" Checked="Ai_Changed" Unchecked="Ai_Changed" Margin="0,0,0,6"/>
-                    <CheckBox x:Name="ClaudeBox" Content="Tilføj Claude" Checked="Ai_Changed" Unchecked="Ai_Changed"/>
-                </StackPanel>
-            </Border>
-
-            <!-- Genvej -->
-            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                <DockPanel>
-                    <Button x:Name="ShortcutButton" DockPanel.Dock="Right" Click="Shortcut_Click" Margin="12,0,0,0" VerticalAlignment="Center"/>
-                    <StackPanel>
-                        <TextBlock Text="Genvej på skrivebordet" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                        <TextBlock x:Name="ShortcutText" Opacity="0.75" TextWrapping="Wrap"/>
-                    </StackPanel>
-                </DockPanel>
-            </Border>
+            </ScrollViewer>
 
             <!-- Opdateringer -->
-            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                <StackPanel>
-                    <TextBlock Text="Opdateringer" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                    <TextBlock x:Name="VersionText" Opacity="0.75" Margin="0,0,0,10" TextWrapping="Wrap"/>
-                    <CheckBox x:Name="AutoUpdateBox" Content="Kig automatisk efter nye versioner (ved start og hver 6. time)"
-                              Checked="AutoUpdate_Changed" Unchecked="AutoUpdate_Changed" Margin="0,0,0,12"/>
-                    <WrapPanel>
-                        <Button x:Name="CheckNowButton" Content="Tjek for opdatering nu" Click="CheckNow_Click" Margin="0,0,8,0"/>
-                        <Button x:Name="InstallButton" Content="Opdater nu" Click="Install_Click" Visibility="Collapsed"
-                                Style="{DynamicResource AccentButtonStyle}"/>
-                    </WrapPanel>
-                    <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+            <ScrollViewer x:Name="UpdatePanel" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Margin="20,24,28,24">
+                    <TextBlock Text="{l:T account.opdateringer}" Style="{StaticResource PageTitle}"/>
+                    <TextBlock x:Name="VersionText" Style="{StaticResource PageIntro}"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <CheckBox x:Name="AutoUpdateBox" Content="{l:T account.kig_automatisk_efter_nye_versi}"
+                                      Checked="AutoUpdate_Changed" Unchecked="AutoUpdate_Changed" Margin="0,0,0,12"/>
+                            <WrapPanel>
+                                <Button x:Name="CheckNowButton" Content="{l:T account.tjek_for_opdatering_nu}" Click="CheckNow_Click" Margin="0,0,8,0"/>
+                                <Button x:Name="InstallButton" Content="{l:T account.opdater_nu}" Click="Install_Click" Visibility="Collapsed"
+                                        Style="{DynamicResource AccentButtonStyle}"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
+            </ScrollViewer>
 
-            <!-- Hvor ligger det -->
-            <Border Padding="16" CornerRadius="8" BorderThickness="1" Margin="0,0,0,16"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                <StackPanel>
-                    <TextBlock Text="Hvor ligger det?" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                    <ItemsControl x:Name="Locations">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="150"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Label}" Opacity="0.75" VerticalAlignment="Top"/>
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock TextWrapping="Wrap">
-                                            <Hyperlink Tag="{Binding Path}" Click="Location_Click" ToolTip="Vis i Stifinder"
-                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}">
-                                                <Run Text="{Binding Path, Mode=OneWay}"/>
-                                            </Hyperlink>
-                                        </TextBlock>
-                                        <TextBlock Text="{Binding Note}" Opacity="0.6" FontSize="12" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+            <!-- Filer og genvej -->
+            <ScrollViewer x:Name="FilesPanel" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Margin="20,24,28,24">
+                    <TextBlock Text="{l:T account.filer_og_genvej}" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{l:T account.hvor_itscopy_gemmer_tingene_kl}" Style="{StaticResource PageIntro}"/>
+                    <Border Style="{StaticResource Card}">
+                        <DockPanel>
+                            <Button x:Name="ShortcutButton" DockPanel.Dock="Right" Click="Shortcut_Click" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            <StackPanel>
+                                <TextBlock Text="{l:T account.genvej_paa_skrivebordet}" Style="{StaticResource CardTitle}"/>
+                                <TextBlock x:Name="ShortcutText" Opacity="0.75" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{l:T account.hvor_ligger_det}" Style="{StaticResource CardTitle}" Margin="0,0,0,8"/>
+                            <ItemsControl x:Name="Locations">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="130"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" Opacity="0.75" VerticalAlignment="Top"/>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock TextWrapping="Wrap">
+                                                    <Hyperlink Tag="{Binding Path}" Click="Location_Click" ToolTip="{l:T account.vis_i_stifinder}"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}">
+                                                        <Run Text="{Binding Path, Mode=OneWay}"/>
+                                                    </Hyperlink>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Note}" Opacity="0.6" FontSize="12" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
-
-            <!-- Alt om brugeren -->
-            <Border Padding="16" CornerRadius="8" BorderThickness="1"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <Button DockPanel.Dock="Right" Content="Kopiér alt" Click="CopyAll_Click"/>
-                        <TextBlock Text="Alt itslearning oplyser om dig" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <TextBlock x:Name="InfoStatus" Opacity="0.7" Text="Henter…"/>
-                    <ItemsControl x:Name="InfoList">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="0,2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="260"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Key}" Opacity="0.7" TextTrimming="CharacterEllipsis" ToolTip="{Binding Key}"
-                                               FontWeight="{Binding Weight}" Margin="{Binding Indent}"/>
-                                    <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
-                                             Background="Transparent" Padding="0" MinHeight="0" TextWrapping="Wrap"/>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
 </Window>

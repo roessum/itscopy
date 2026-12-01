@@ -51,6 +51,12 @@ itslearning-backup\
   _logs\itscopy_<tid>.log      output fra hver scriptkørsel
 ```
 
+## Sprog
+
+itscopy findes på dansk og engelsk. Sproget vælges under **Konto → Udseende**. Første gang følger det Windows.
+
+Vil du oversætte til et nyt sprog? Kopiér [`languages/en.json`](languages/en.json), oversæt teksterne og lav en pull request. Se [`languages/README.md`](languages/README.md). Så snart det er på `main`, kan alle hente det i programmet med **Hent sprog fra GitHub**, uden at vente på en ny version.
+
 ## Byg selv
 
 Kræver [.NET 9 SDK](https://dotnet.microsoft.com/download).

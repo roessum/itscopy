@@ -46,12 +46,14 @@ class Settings
     /// <summary>Hovedvinduets placering og størrelse (null = ikke gemt endnu).</summary>
     public WindowPlacement? Window { get; set; }
 
+    /// <summary>Sprogkode (fx "da", "en"); null = følg Windows.</summary>
+    public string? Language { get; set; }
+
     /// <summary>System, Light, Dark eller Pink.</summary>
     public string Theme { get; set; } = "System";
 
-    /// <summary>Knapper til at sende filer til ChatGPT / Claude (tilføjes under Konto).</summary>
-    public bool ChatGpt { get; set; }
-    public bool Claude { get; set; }
+    /// <summary>Guiden er vist (vises automatisk første gang).</summary>
+    public bool GuideShown { get; set; }
 
     /// <summary>Enhjørningen nederst i vinduet (kun i pink tema).</summary>
     public bool Unicorn { get; set; } = true;
@@ -163,10 +165,24 @@ class Manifest
         lock (_lock)
         {
             _map[key] = rel;
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var opts = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-            File.WriteAllText(_path, JsonSerializer.Serialize(_map, opts), new UTF8Encoding(true));
+            Save();
         }
+    }
+
+    /// <summary>Glem et element, så det hentes forfra næste gang.</summary>
+    public void Remove(string key)
+    {
+        lock (_lock)
+        {
+            if (_map.Remove(key)) Save();
+        }
+    }
+
+    void Save()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        var opts = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        File.WriteAllText(_path, JsonSerializer.Serialize(_map, opts), new UTF8Encoding(true));
     }
 }
 
