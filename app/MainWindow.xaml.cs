@@ -292,7 +292,10 @@ public partial class MainWindow : Window
     string? ExistingRel(Node item)
     {
         var rel = _manifest.Get(item.Key);
-        return rel is not null && File.Exists(Path.Combine(OutputDir, rel)) ? rel : null;
+        if (rel is null) return null;
+        var path = Path.Combine(OutputDir, rel);
+        // En aflevering er først hentet, når dens filer også ligger der
+        return File.Exists(path) && !Attachments.Missing(path) ? rel : null;
     }
 
     IEnumerable<Node> AllItems() => Roots.SelectMany(r => r.Items());
@@ -576,7 +579,8 @@ public partial class MainWindow : Window
                 SetStatus(Lang.T("main.downloading_n", i + 1, items.Count, n.Title), i, items.Count);
                 try
                 {
-                    var (path, kind) = await SaveItemAsync(n, ct);
+                    var (path, kind, attached) = await SaveItemAsync(n, ct);
+                    files += attached;
                     var rel = Path.GetRelativePath(OutputDir, path);
                     _manifest.Set(n.Key, rel);
                     _history.Append(kind, n.RelDir, n.Title, rel, new FileInfo(path).Length, n.Element!.Url);
@@ -606,7 +610,7 @@ public partial class MainWindow : Window
         SetStatus(stopped + Lang.T("main.download_done", files, pages) + (failed > 0 ? " " + Lang.T("main.download_failed_n", failed) : ""));
     }
 
-    async Task<(string Path, string Kind)> SaveItemAsync(Node n, CancellationToken ct)
+    async Task<(string Path, string Kind, int Attached)> SaveItemAsync(Node n, CancellationToken ct)
     {
         var dir = Path.Combine(OutputDir, n.RelDir);
 
@@ -617,23 +621,34 @@ public partial class MainWindow : Window
             var target = TargetPath(n, dir, Names.BaseFor(n.Title, ext), ext);
             Directory.CreateDirectory(dir);
             File.Copy(cached, target, true);
-            return (target, "fil");
+            return (target, "fil", 0);
         }
 
         var r = await _client.ResolveAsync(n.Element!.Url!, ct);
         if (r.DownloadUrl is not null)
         {
             var path = await _client.DownloadAsync(r.DownloadUrl, n.Title, (b, ext) => TargetPath(n, dir, b, ext), null, ct, r.FileName);
-            if (path is not null) return (path, "fil");
+            if (path is not null) return (path, "fil", 0);
         }
 
         // Ikke en fil: gem genvej + kopi af siden (som Save-Page i scriptet)
         Directory.CreateDirectory(dir);
         var url = TargetPath(n, dir, Names.Safe(n.Title), ".url");
+
+        // Afleveringens filer hentes før siden gemmes, så den ikke tæller som hentet, hvis en fil fejler
+        var attached = Attachments.Place(r.Attachments ?? [], url);
+        foreach (var (file, path) in attached)
+        {
+            if (await _client.DownloadAsync(file.Url, file.Name, (_, _) => path, null, ct, file.Name) is null)
+                throw new InvalidOperationException(Lang.T("main.attachment_failed", file.Name));
+            var rel = Path.GetRelativePath(OutputDir, path);
+            _history.Append("fil", Path.GetDirectoryName(rel) ?? "", file.Name, rel, new FileInfo(path).Length, n.Element.Url);
+        }
+
         await File.WriteAllTextAsync(url, $"[InternetShortcut]\r\nURL={r.FinalUrl}\r\n", Encoding.ASCII, ct);
         if (r.Html is not null && ItslClient.IsItsl(r.FinalUrl))
             await File.WriteAllTextAsync(Path.ChangeExtension(url, ".html"), r.Html, new UTF8Encoding(true), ct);
-        return (url, "side/link");
+        return (url, "side/link", attached.Count);
     }
 
     // Samme titel to gange i samme mappe får element-id'et på (som i scriptet)

@@ -476,9 +476,86 @@ function Get-WopiDownload([string]$Html) {
     return @{ Url = "$u/contents?$q"; FileName = $name }
 }
 
+# Afleveringer: siden har fillister, FileListControl({indstillinger}) efterfulgt af initialize([filer]).
+# Adressen laves som sidens egen Hent-knap: DownloadEndpointUrl med filens signedFileRepoId.
+# Mappenavne og nummerering skal passe med Attachments.cs i programmet.
+function Get-Attachments([string]$Html, [string]$PageUrl) {
+    if ($Html -notmatch 'FileListControl') { return }
+    $sections = @{ Answer = 'Aflevering'; Introduction = 'Opgavefiler'; AssessmentOrFeedback = 'Feedback' }
+    foreach ($m in [regex]::Matches($Html, '\.initialize\(\s*(?=\[)')) {
+        $before   = $Html.Substring(0, $m.Index)
+        $endpoint = [regex]::Matches($before, '"DownloadEndpointUrl"\s*:\s*("(?:[^"\\]|\\.)*")') | Select-Object -Last 1
+        if (-not $endpoint) { continue }
+        $sec     = [regex]::Matches($before, 'id="[^"]*_(\w+?)SectionContent"') | Select-Object -Last 1
+        $section = if ($sec -and $sections.ContainsKey($sec.Groups[1].Value)) { $sections[$sec.Groups[1].Value] } else { 'Filer' }
+
+        # Find slutningen af listen (klammer inde i tekster tæller ikke)
+        $start = $m.Index + $m.Length
+        $depth = 0; $end = -1
+        foreach ($t in [regex]::Matches($Html.Substring($start), '"(?:[^"\\]|\\.)*"|[\[\]]')) {
+            if ($t.Value -eq '[') { $depth++ }
+            elseif ($t.Value -eq ']') { $depth--; if ($depth -eq 0) { $end = $t.Index; break } }
+        }
+        if ($end -lt 0) { continue }
+        try {
+            $template = ConvertFrom-Json ('{"u":' + $endpoint.Groups[1].Value + '}')
+            $files    = ConvertFrom-Json ('{"f":' + $Html.Substring($start, $end + 1) + '}')
+        } catch { continue }
+        foreach ($f in $files.f) {
+            $id = $f.Metadata.signedFileRepoId
+            if (-not $f.Name -or -not $id) { continue }   # fx filer i Google Drive
+            [pscustomobject]@{
+                Section = $section
+                Name    = $f.Name
+                Url     = [uri]::new([uri]$PageUrl, $template.u.Replace('{fileRepoId}', [uri]::EscapeDataString($id))).AbsoluteUri
+                Path    = $null
+            }
+        }
+    }
+}
+
+# Hvor filerne lægges, når siden gemmes som $PagePath (.url). Ens navne får (2), (3) ...
+function Set-AttachmentPaths($Files, [string]$PagePath) {
+    $root = Join-Path (Split-Path $PagePath) ([IO.Path]::GetFileNameWithoutExtension($PagePath))
+    $used = New-Object System.Collections.Generic.HashSet[string] ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($f in $Files) {
+        $ext  = Get-Extension $null ("https://x/" + [uri]::EscapeDataString($f.Name))
+        $base = $f.Name
+        if ($ext) { $base = $base.Substring(0, $base.Length - $ext.Length) }
+        $base = Get-SafeName $base
+        $path = Join-Path (Join-Path $root $f.Section) ($base + $ext)
+        for ($i = 2; -not $used.Add($path); $i++) { $path = Join-Path (Join-Path $root $f.Section) ("$base ($i)" + $ext) }
+        $f.Path = $path
+        $f
+    }
+}
+
+# Er en gemt side en aflevering, hvor nogle af filerne ikke ligger på computeren?
+function Test-AttachmentsMissing([string]$PagePath) {
+    $html = [IO.Path]::ChangeExtension($PagePath, '.html')
+    if ($PagePath -notlike '*.url' -or -not (Test-Path -LiteralPath $html)) { return $false }
+    $files = @(Get-Attachments ([IO.File]::ReadAllText($html)) 'https://itslearning.com/')
+    return @(Set-AttachmentPaths $files $PagePath | Where-Object { -not (Test-Path -LiteralPath $_.Path) }).Count -gt 0
+}
+
+function Save-Attachment($File) {
+    New-Dir (Split-Path $File.Path)
+    $tmp = "$($File.Path).itscopy.part"
+    try {
+        $resp = Invoke-WebRequest -Uri $File.Url -WebSession $script:Web -OutFile $tmp -PassThru -UseBasicParsing
+        if ((Get-Header $resp 'Content-Type') -like 'text/html*' -and $File.Name -notmatch '\.html?$' -and
+            "$(Get-Header $resp 'Content-Disposition')" -notmatch '(?i)(attachment|filename)') {
+            throw "Filen '$($File.Name)' i afleveringen kunne ikke hentes."
+        }
+        Move-Item -LiteralPath $tmp -Destination $File.Path -Force
+    } finally {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
+    }
+}
+
 # Svarer til at klikke "Åbn"/"Download": følger iframes (op til 4 niveauer) til fil-linket
 function Resolve-Element([string]$Url) {
-    $result = @{ DownloadUrl = $null; Html = $null; FinalUrl = $Url; FileName = $null }
+    $result = @{ DownloadUrl = $null; Html = $null; FinalUrl = $Url; FileName = $null; Attachments = @() }
     $next   = $Url
     for ($i = 0; $i -lt 4 -and $next; $i++) {
         $resp  = Invoke-WebRequest -Uri $next -WebSession $script:Web -UseBasicParsing -MaximumRedirection 10
@@ -492,6 +569,9 @@ function Resolve-Element([string]$Url) {
 
         $html = [string]$resp.Content
         $result.Html = $html
+
+        $result.Attachments = @(Get-Attachments $html "$final")
+        if ($result.Attachments.Count -gt 0) { break }
 
         $links = @(Get-Links $html $final '(?i)(?:href|src|data-url|data-download-url)\s*=\s*["'']([^"'']+)["'']' |
                    Where-Object { (Test-ItslHost $_) -and $_ -notmatch '(?i)(cdn\.itslearning|\.(js|css|svg|woff2?)(\?|$))' })
@@ -553,6 +633,14 @@ function Save-Download([string]$Url, [string]$Dir, $Element, [string]$FileName) 
 
 function Save-Page([string]$Dir, $Element, $Resolved) {
     $target = Get-TargetPath $Dir (Get-SafeName $Element.Title) '.url' $Element.Id
+    # Afleveringens filer hentes før siden gemmes, så den ikke tæller som hentet, hvis en fil fejler
+    foreach ($f in @(Set-AttachmentPaths $Resolved.Attachments $target)) {
+        Save-Attachment $f
+        $script:Stats.Files++
+        Write-Host "      + $($f.Section)\$(Split-Path $f.Path -Leaf)" -ForegroundColor Green
+        $rel = Get-RelativePath $f.Path
+        Add-History 'fil' ([pscustomobject]@{ Folder = Split-Path $rel; Title = $f.Name; SavedAs = $rel; Url = $Element.Url }) $f.Path
+    }
     Set-Content -LiteralPath $target -Encoding ASCII -Value "[InternetShortcut]`r`nURL=$($Resolved.FinalUrl)"
     if ($Resolved.Html -and (Test-ItslHost $Resolved.FinalUrl)) {
         Set-Content -LiteralPath ([IO.Path]::ChangeExtension($target, '.html')) -Encoding UTF8 -Value $Resolved.Html
@@ -576,7 +664,8 @@ function Save-Element($Element, [string]$Dir, [int]$Depth, $Log) {
         Write-Warning "$indent  '$($Element.Title)' har ingen URL - springes over (se _raw\ med -SaveRaw)"
         return
     }
-    if (-not $Force -and $script:Manifest.ContainsKey($key) -and (Test-Path -LiteralPath (Join-Path $OutputDir $script:Manifest[$key]))) {
+    if (-not $Force -and $script:Manifest.ContainsKey($key) -and (Test-Path -LiteralPath (Join-Path $OutputDir $script:Manifest[$key])) -and
+        -not (Test-AttachmentsMissing (Join-Path $OutputDir $script:Manifest[$key]))) {
         $entry.SavedAs = $script:Manifest[$key]
         $script:Stats.Skipped++
         Write-Host "$indent= $($Element.Title)" -ForegroundColor DarkGray

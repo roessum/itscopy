@@ -46,6 +46,7 @@ Se `Get-Help .\itscopy.ps1 -Full` for alle parametre (`-CourseId`, `-FolderId`, 
 ```
 itslearning-backup\
   <Rum>\<Mappe>\...           filer; sider og links som .url + .html
+  <Rum>\...\<Aflevering>\      Aflevering, Opgavefiler og Feedback (filerne fra afleveringen)
   .itscopy-manifest.json       hvad der allerede er hentet
   _logs\hentet.csv             én linje pr. hentet element (åbner i Excel)
   _logs\itscopy_<tid>.log      output fra hver scriptkørsel

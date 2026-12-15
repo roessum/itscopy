@@ -9,7 +9,7 @@ namespace ItsCopy;
 
 public record CourseInfo(string Id, string Title);
 
-record Resolved(string? DownloadUrl, string? Html, string FinalUrl, string? FileName = null);
+record Resolved(string? DownloadUrl, string? Html, string FinalUrl, string? FileName = null, IReadOnlyList<Attachment>? Attachments = null);
 
 public class Element
 {
@@ -408,6 +408,16 @@ class ItslClient
 
             html = await resp.Content.ReadAsStringAsync(ct);
             TraceHtml?.Invoke(final, html);
+
+            // Aflevering: siden har flere filer (egen aflevering, lærerens opgavefiler, feedback)
+            var attachments = Attachments.Parse(html, final);
+            if (attachments.Count > 0)
+            {
+                Log($"         aflevering med {attachments.Count} filer");
+                foreach (var a in attachments) Log($"           {a.Section}: {a.Name} -> {a.Url}");
+                return new Resolved(null, html, finalUrl, null, attachments);
+            }
+
             var links = Links(html, final, LinkRx).Where(l => IsItsl(l) && !StaticRx.IsMatch(l)).ToList();
             // JSON-indlejrede links (fx "DownloadUrl":"https:\/\/filecache...")
             foreach (Match m in EmbeddedRx.Matches(html))
@@ -484,7 +494,8 @@ class ItslClient
         // HTML er kun en fejl-/login-side, hvis det ikke tydeligt er sendt som en fil (fx en uploadet .html-fil)
         if ((resp.Content.Headers.ContentType?.MediaType ?? "").StartsWith("text/html", StringComparison.OrdinalIgnoreCase)
             && !Regex.IsMatch(cd ?? "", "(?i)(attachment|filename)")
-            && !Regex.IsMatch(url, @"(?i)(downloadredirect|isDownloadRequest=1|/contents\?access_token=)"))
+            && !(Names.Extension(fileName ?? title) is ".html" or ".htm"
+                 && Regex.IsMatch(url, @"(?i)(downloadredirect|isDownloadRequest=1|/contents\?access_token=)")))
         {
             Log("         svaret er en HTML-side, ikke en fil");
             return null;

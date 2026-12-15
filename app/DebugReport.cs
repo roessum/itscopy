@@ -32,7 +32,7 @@ static class DebugReport
     // Værdier der aldrig må med i rapporten
     static readonly Regex SecretParams = new(
         // (?<![A-Za-z]) i stedet for \b, så det også virker i JS-kodede adresser som ...\x2526FirstName\x253d...
-        @"(?i)(?<![A-Za-z])(access_token|access_token_ttl|ApiSessionId|Signature|sig|token|ticket|code|password|SessionId|ASP\.NET_SessionId|CUI|" +
+        @"(?i)(?<![A-Za-z])(access_token|access_token_ttl|ApiSessionId|Signature|sig|sign|signedFileRepoId|fileRepoId|FileId|SnapshotFileRepoSignature|SignedSourceUniqueId|token|ticket|code|password|SessionId|ASP\.NET_SessionId|CUI|" +
         @"FirstName|LastName|FullName|DisplayName|profileName|personName|Email|EMail|UserName|SyncKey|Custom\d+|PersonId|UserId|ExternalId|Ssn)" +
         // Værdien slutter ved & (også kodet som %26 / \x2526), anførselstegn eller mellemrum; \x252b (+) i navne hører med
         @"(=|%3d|%253d|\\x253d|""\s*:\s*""?|'\s*:\s*'?)((?:[^&""'\s<>\\,}%]|%(?!26)[0-9a-fA-F]{2}|\\x25(?!26)[0-9a-fA-F]{2})+)");
