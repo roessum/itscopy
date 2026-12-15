@@ -15,6 +15,15 @@ public partial class App : Application
 
         var settings = Settings.Load();
         Lang.Load(settings.Language);
+
+        // Første gang: vælg sprog, før noget andet
+        if (settings.Language is null)
+        {
+            var pick = new LanguageWindow();
+            settings.Language = pick.ShowDialog() == true && pick.Chosen is { } chosen ? chosen : Lang.Code;
+            settings.Save();
+            Lang.Load(settings.Language);
+        }
         Themes.Apply(settings.Theme);
         var login = new LoginWindow(settings);
         if (login.ShowDialog() != true || login.Client is null)

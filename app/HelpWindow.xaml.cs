@@ -29,6 +29,7 @@ public partial class HelpWindow : Window
             new("\uE72C", Lang.T("help.redownload_title"), Lang.T("help.redownload_text")),
             new("\uE8D7", Lang.T("help.password_title"), ItslClient.PasswordHelp, Lang.T("account.glemt_kodeord_faa_et_nyt_paa_m"), ItslClient.ForgottenPasswordUrl(baseUrl)),
             new("\uE713", Lang.T("help.account_title"), Lang.T("help.account_text")),
+            new("\uEBE8", Lang.T("help.debug_title"), Lang.T("help.debug_text")),
             new("\uE73E", Lang.T("help.done_title"), Lang.T("help.done_text")),
         ];
         ShowPage(0);

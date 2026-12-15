@@ -376,6 +376,13 @@ class ItslClient
         }
     }
 
+    /// <summary>Fejlsøgning: får en linje for hvert trin (bruges af fejlrapporten).</summary>
+    public Action<string>? Trace { get; set; }
+    /// <summary>Fejlsøgning: får hver side der bliver læst (adresse, html).</summary>
+    public Action<string, string>? TraceHtml { get; set; }
+
+    void Log(string line) => Trace?.Invoke(line);
+
     // Svarer til at klikke "Åbn"/"Download": følger iframes (op til 4 niveauer) til fil-linket
     public async Task<Resolved> ResolveAsync(string url, CancellationToken ct = default)
     {
@@ -383,28 +390,45 @@ class ItslClient
         var finalUrl = url;
         for (var i = 0; i < 4 && next is not null; i++)
         {
+            Log($"[trin {i + 1}] GET {next}");
             using var resp = await _http.GetAsync(next, HttpCompletionOption.ResponseHeadersRead, ct);
-            resp.EnsureSuccessStatusCode();
             var final = resp.RequestMessage?.RequestUri?.AbsoluteUri ?? next;
-            if (i == 0) finalUrl = final;
-            if (!IsItsl(final)) break;   // eksternt link
-
             var type = resp.Content.Headers.ContentType?.MediaType;
-            if (!string.IsNullOrEmpty(type) && !type.StartsWith("text/html", StringComparison.OrdinalIgnoreCase)) { download = final; break; }
+            Log($"         -> {(int)resp.StatusCode} {resp.StatusCode}, type={type ?? "-"}, længde={resp.Content.Headers.ContentLength?.ToString() ?? "-"}, endte på {final}");
+            resp.EnsureSuccessStatusCode();
+            if (i == 0) finalUrl = final;
+            if (!IsItsl(final)) { Log("         eksternt link (ikke itslearning), stopper"); break; }
+
+            if (!string.IsNullOrEmpty(type) && !type.StartsWith("text/html", StringComparison.OrdinalIgnoreCase))
+            {
+                Log("         svaret er selve filen");
+                download = final;
+                break;
+            }
 
             html = await resp.Content.ReadAsStringAsync(ct);
+            TraceHtml?.Invoke(final, html);
             var links = Links(html, final, LinkRx).Where(l => IsItsl(l) && !StaticRx.IsMatch(l)).ToList();
             // JSON-indlejrede links (fx "DownloadUrl":"https:\/\/filecache...")
             foreach (Match m in EmbeddedRx.Matches(html))
                 links.Add(m.Groups[1].Value.Replace("\\/", "/").Replace("\\u0026", "&"));
+            var candidates = links.Where(l => DownloadRx.IsMatch(l)).ToList();
+            Log($"         html {html.Length} tegn, {links.Count} itslearning-links, {candidates.Count} ligner download-links");
+            foreach (var c in candidates.Take(10)) Log($"           {(InlineRx.IsMatch(c) ? "(springes over, inline) " : "")}{c}");
             download = links.FirstOrDefault(l => DownloadRx.IsMatch(l) && !InlineRx.IsMatch(l));
-            if (download is not null) break;
+            if (download is not null) { Log($"         valgt download-link: {download}"); break; }
 
             // Office-filer (pptx/docx/xlsx) vises via Office Online (WOPI); filen ligger på <WOPISrc>/contents
-            if (await WopiAsync(html, ct) is { } wopi) return new Resolved(wopi.Url, html, finalUrl, wopi.FileName);
+            if (await WopiAsync(html, ct) is { } wopi)
+            {
+                Log($"         Office-fil via WOPI, filnavn={wopi.FileName ?? "-"}: {wopi.Url}");
+                return new Resolved(wopi.Url, html, finalUrl, wopi.FileName);
+            }
 
             next = Links(html, final, IframeRx).FirstOrDefault(IsItsl);
+            Log(next is null ? "         ingen iframe at følge, stopper" : $"         følger iframe: {next}");
         }
+        Log(download is null ? "Resultat: intet download-link fundet (gemmes som side/link)" : $"Resultat: {download}");
         return new Resolved(download, html, finalUrl);
     }
 
@@ -451,13 +475,20 @@ class ItslClient
                                              IProgress<(long Done, long? Total)>? progress = null, CancellationToken ct = default,
                                              string? fileName = null)
     {
+        Log($"[download] GET {url}");
         using var resp = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-        resp.EnsureSuccessStatusCode();
         var cd = resp.Content.Headers.ContentDisposition?.ToString();
+        Log($"         -> {(int)resp.StatusCode} {resp.StatusCode}, type={resp.Content.Headers.ContentType?.MediaType ?? "-"}, " +
+            $"længde={resp.Content.Headers.ContentLength?.ToString() ?? "-"}, disposition={cd ?? "-"}, endte på {resp.RequestMessage?.RequestUri}");
+        resp.EnsureSuccessStatusCode();
         // HTML er kun en fejl-/login-side, hvis det ikke tydeligt er sendt som en fil (fx en uploadet .html-fil)
         if ((resp.Content.Headers.ContentType?.MediaType ?? "").StartsWith("text/html", StringComparison.OrdinalIgnoreCase)
             && !Regex.IsMatch(cd ?? "", "(?i)(attachment|filename)")
-            && !Regex.IsMatch(url, @"(?i)(downloadredirect|isDownloadRequest=1|/contents\?access_token=)")) return null;
+            && !Regex.IsMatch(url, @"(?i)(downloadredirect|isDownloadRequest=1|/contents\?access_token=)"))
+        {
+            Log("         svaret er en HTML-side, ikke en fil");
+            return null;
+        }
 
         // Navnet tages fra titlen (korrekt æøå), endelsen fra serveren
         var ext = ExtensionFrom(cd, resp.RequestMessage?.RequestUri);
@@ -471,11 +502,11 @@ class ItslClient
         try
         {
             var total = resp.Content.Headers.ContentLength;
+            long done = 0;
             await using (var src = await resp.Content.ReadAsStreamAsync(ct))
             await using (var dst = File.Create(tmp))
             {
                 var buffer = new byte[81920];
-                long done = 0;
                 int read;
                 while ((read = await src.ReadAsync(buffer, ct)) > 0)
                 {
@@ -484,6 +515,10 @@ class ItslClient
                     progress?.Report((done, total));
                 }
             }
+            Log($"         modtog {done} bytes{(total is { } t ? $" af {t}" : "")}");
+            // Lukker serveren forbindelsen for tidligt, er filen kun hentet halvt: gem den ikke som færdig
+            if (total is { } expected && done != expected)
+                throw new IOException(Lang.T("client.partial", done, expected));
             File.Move(tmp, path, true);
             return path;
         }

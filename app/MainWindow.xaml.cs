@@ -261,7 +261,7 @@ public partial class MainWindow : Window
                 if (root is null) n.Error = Lang.T("main.no_root");
                 else await LoadFolderAsync(n, root);
             }
-            catch (Exception ex) { n.Error = ex.Message; }
+            catch (Exception ex) { n.Error = ex.Message; SessionLog.Add($"Indlæsning af rum fejlede: {n.Title}: {ex}"); }
             finally { n.IsLoading = false; }
         }
         ApplySearch();
@@ -374,6 +374,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            SessionLog.Add($"Forhåndsvisning fejlede: {n.Title}: {ex}");
             if (version == _previewVersion) ShowInfo("", Lang.T("main.cant_show", ex.Message));
         }
     }
@@ -590,6 +591,7 @@ public partial class MainWindow : Window
                 {
                     failed++;
                     n.Error = ex.Message;
+                    SessionLog.Add($"Hent fejlede: {n.RelDir}\\{n.Title}: {ex}");
                 }
                 await Task.Delay(150, CancellationToken.None);
             }
@@ -826,6 +828,47 @@ public partial class MainWindow : Window
         catch
         {
             return false;
+        }
+    }
+
+    #endregion
+
+    #region Fejlrapport
+
+    async void DebugReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected is not { } n) return;
+        if (_downloadCts is not null)
+        {
+            SetStatus(Lang.T("main.debug_busy"));
+            return;
+        }
+        // En fil: den selv. En mappe: de filer der er gået galt (højst 5)
+        var items = n.Kind == NodeKind.Item ? [n] : n.Items().Where(i => i.Error is not null).Take(5).ToList();
+        if (items.Count == 0)
+        {
+            MessageBox.Show(this, Lang.T("main.debug_nothing"), Lang.T("main.debug_report"));
+            return;
+        }
+
+        SetStatus(Lang.T("main.debug_running"));
+        Cursor = System.Windows.Input.Cursors.Wait;
+        try
+        {
+            var zip = await DebugReport.CreateAsync(_client, items, AllItems());
+            SetStatus(zip);
+            Process.Start("explorer.exe", $"/select,\"{zip}\"");
+            if (MessageBox.Show(this, Lang.T("main.debug_done", zip), Lang.T("main.debug_report"),
+                    MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                Process.Start(new ProcessStartInfo("https://github.com/roessum/itscopy/issues/new") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, Lang.T("main.debug_failed", ex.Message), Lang.T("main.debug_report"));
+        }
+        finally
+        {
+            Cursor = null;
         }
     }
 

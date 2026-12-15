@@ -79,6 +79,9 @@ public sealed class Lang : INotifyPropertyChanged
         catch { return []; }
     }
 
+    /// <summary>Sprogets engelske navn fra filen (_english_name), hvis det findes.</summary>
+    public static string? EnglishName(string code) => Parse(ReadFile(code)).GetValueOrDefault("_english_name");
+
     /// <summary>Alle sprog der kan vælges.</summary>
     public static List<LangInfo> Available()
     {
